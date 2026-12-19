@@ -10,13 +10,36 @@ import { useStore } from './hooks/useStore'
 import { Toaster } from 'sonner'
 
 const NAV_ITEMS = [
-  { path: '/entrenar', label: 'Entrenar', Icon: Dumbbell, View: WorkoutView },
-  { path: '/progreso', label: 'Progreso', Icon: LineChart, View: ProgressView },
-  { path: '/estadisticas', label: 'Estadísticas', Icon: BarChart2, View: AnalyticsView },
-  { path: '/perfil', label: 'Perfil', Icon: Settings, View: ProfileView },
+  { path: '/entrenar', label: 'Entrenar', Icon: Dumbbell },
+  { path: '/progreso', label: 'Progreso', Icon: LineChart },
+  { path: '/estadisticas', label: 'Estadísticas', Icon: BarChart2 },
+  { path: '/perfil', label: 'Perfil', Icon: Settings },
 ];
 
 const DEFAULT_PATH = NAV_ITEMS[0].path;
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/entrenar">
+        <Route index element={<WorkoutView />} />
+        <Route path=":routineId" element={<WorkoutView />} />
+        <Route path=":routineId/:exerciseId" element={<WorkoutView />} />
+      </Route>
+
+      <Route path="/progreso">
+        <Route index element={<Navigate to="nueva" replace />} />
+        <Route path="nueva" element={<ProgressView tab="add" />} />
+        <Route path="evolucion" element={<ProgressView tab="history" />} />
+        <Route path="evolucion/:measurementId/editar" element={<ProgressView tab="add" />} />
+      </Route>
+
+      <Route path="/estadisticas" element={<AnalyticsView />} />
+      <Route path="/perfil" element={<ProfileView />} />
+      <Route path="*" element={<Navigate to={DEFAULT_PATH} replace />} />
+    </Routes>
+  );
+}
 
 function App() {
   const { user, logout, isSyncing } = useStore();
@@ -44,12 +67,7 @@ function App() {
       </header>
 
       <main>
-        <Routes>
-          {NAV_ITEMS.map(({ path, View: RouteView }) => (
-            <Route key={path} path={path} element={<RouteView />} />
-          ))}
-          <Route path="*" element={<Navigate to={DEFAULT_PATH} replace />} />
-        </Routes>
+        <AppRoutes />
       </main>
 
       <nav className="app-nav" aria-label="Secciones">

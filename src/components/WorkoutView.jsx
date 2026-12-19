@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import { useStore } from '../hooks/useStore';
 import { ChevronRight, Plus, Trash2, Edit2, Eye, EyeOff, Play, Square, Check, Info } from 'lucide-react';
 import { Timer } from './Timer';
@@ -38,14 +39,15 @@ import { chartColors, fmtNum } from '../utils/theme';
         return [];
     };
 
-export function WorkoutView({ preselectedRoutineId }) {
+export function WorkoutView() {
+    const { routineId, exerciseId } = useParams();
+    const navigate = useNavigate();
     const { 
-        routines, logs, addLog, user,
+        routines, logs, addLog, user, isSyncing,
         activeSession, startSession, endSession,
         addRoutine, updateRoutine, removeRoutine, reorderRoutines,
         addExerciseToRoutine, removeExerciseFromRoutine
     } = useStore();
-    const [activeRoutineId, setActiveRoutineId] = useState(preselectedRoutineId || '');
     const [isEditingRoutines, setIsEditingRoutines] = useState(false);
     const [newRoutineName, setNewRoutineName] = useState('');
     const [editingRoutineId, setEditingRoutineId] = useState(null);
@@ -61,13 +63,7 @@ export function WorkoutView({ preselectedRoutineId }) {
         return () => clearInterval(id);
     }, [activeSession]);
 
-    useEffect(() => {
-        if (preselectedRoutineId) {
-            setActiveRoutineId(preselectedRoutineId);
-        }
-    }, [preselectedRoutineId]);
-
-    const activeRoutine = routines.find(r => r.id === activeRoutineId);
+    const activeRoutine = routines.find(r => r.id === routineId);
 
     const handleAddRoutine = (e) => {
         e.preventDefault();
@@ -127,6 +123,11 @@ export function WorkoutView({ preselectedRoutineId }) {
         });
     };
 
+
+    // URL a una rutina que no existe (borrada, de otra cuenta...): volver a la lista
+    if (routineId && !activeRoutine && !isSyncing) {
+        return <Navigate to="/entrenar" replace />;
+    }
 
     if (!activeRoutine) {
         const visibleRoutines = routines.filter(r => isEditingRoutines || r.is_active !== false);
@@ -235,7 +236,7 @@ export function WorkoutView({ preselectedRoutineId }) {
 
                 return (
                     <div key={routine.id} className="list-item">
-                        <button className="list-item__main" onClick={() => setActiveRoutineId(routine.id)}>
+                        <button className="list-item__main" onClick={() => navigate(`/entrenar/${routine.id}`)}>
                             <p className="list-row__title">{routine.name}</p>
                             <p className="list-row__meta">
                                 {exerciseCount} ejercicios
@@ -285,14 +286,15 @@ export function WorkoutView({ preselectedRoutineId }) {
     return (
         <WorkoutDetails
             routine={activeRoutine}
-            onBack={() => setActiveRoutineId('')}
+            activeExerciseId={exerciseId}
             addLog={addLog}
             logs={logs}
         />
     );
 }
 
-function WorkoutDetails({ routine, onBack, addLog, logs }) {
+function WorkoutDetails({ routine, activeExerciseId, addLog, logs }) {
+    const navigate = useNavigate();
     const { 
         addExerciseToRoutine, 
         removeExerciseFromRoutine, 
@@ -305,7 +307,6 @@ function WorkoutDetails({ routine, onBack, addLog, logs }) {
         startSession,
         endSession
     } = useStore();
-    const [activeExerciseId, setActiveExerciseId] = useState('');
 
     // Edit Mode State
     const [isEditing, setIsEditing] = useState(false);
@@ -513,12 +514,12 @@ function WorkoutDetails({ routine, onBack, addLog, logs }) {
             
             if (isToday && (latestLog.completedSets || 0) < (latestLog.sets || 4)) {
                 confirmAction('Tienes series pendientes. ¿Seguro que quieres terminar?', () => {
-                   setActiveExerciseId(null); 
+                   navigate(`/entrenar/${routine.id}`);
                 });
                 return;
             }
         }
-        setActiveExerciseId(null);
+        navigate(`/entrenar/${routine.id}`);
     };
 
     // Helper function for unit conversion (only used for consistent comparison now)
@@ -568,6 +569,10 @@ function WorkoutDetails({ routine, onBack, addLog, logs }) {
         });
     };
 
+    if (activeExerciseId && !activeExercise) {
+        return <Navigate to={`/entrenar/${routine.id}`} replace />;
+    }
+
     if (!activeExercise) {
         const sortedExercises = (routine.exercises || [])
             .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
@@ -591,7 +596,7 @@ function WorkoutDetails({ routine, onBack, addLog, logs }) {
                 )}
 
                 <div>
-                    <button className="btn btn--ghost btn--sm" onClick={onBack} style={{ marginLeft: '-0.75rem' }}>
+                    <button className="btn btn--ghost btn--sm" onClick={() => navigate('/entrenar')} style={{ marginLeft: '-0.75rem' }}>
                         <ChevronRight size={18} style={{ transform: 'rotate(180deg)' }} aria-hidden="true" /> Rutinas
                     </button>
                     <div className="page-head" style={{ marginTop: '0.25rem' }}>
@@ -711,7 +716,7 @@ function WorkoutDetails({ routine, onBack, addLog, logs }) {
 
                         return (
                             <div key={exercise.id} className="list-item">
-                                <button className="list-item__main" onClick={() => setActiveExerciseId(exercise.id)}>
+                                <button className="list-item__main" onClick={() => navigate(`/entrenar/${routine.id}/${exercise.id}`)}>
                                     <p className="list-row__title">{exercise.name}</p>
                                     <p className="list-row__meta num">
                                         {target} reps

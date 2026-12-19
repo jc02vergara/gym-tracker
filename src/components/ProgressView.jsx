@@ -1,22 +1,44 @@
 import { useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import { useStore } from '../hooks/useStore';
 import { Trash2, Edit2, Settings, Plus, X } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { confirmAction } from '../utils/ui';
 import { chartColors, seriesColors, fmtNum } from '../utils/theme';
 
-export function ProgressView() {
-    const { measurements, addMeasurement, updateMeasurement, deleteMeasurement, user, updateUser } = useStore();
-    const [activeTab, setActiveTab] = useState('add'); // 'add' or 'history'
+const EMPTY_FORM = { weight: '', data: {} };
+
+const entryToForm = (entry) => {
+    const migratedData = entry.data || {
+        Pecho: entry.chest,
+        Glúteos: entry.waist,
+        Brazos: entry.arms,
+        Piernas: entry.legs
+    };
+    const cleanData = {};
+    for(const k in migratedData) { if(migratedData[k]) cleanData[k] = migratedData[k]; }
+    return { weight: entry.weight || '', data: cleanData };
+};
+
+// tab: 'add' | 'history', lo decide la ruta (/progreso/nueva, /progreso/evolucion)
+export function ProgressView({ tab }) {
+    const { measurements, addMeasurement, updateMeasurement, deleteMeasurement, user, updateUser, isSyncing } = useStore();
+    const { measurementId: editingId } = useParams();
+    const navigate = useNavigate();
+    const activeTab = tab;
+    const setActiveTab = (next) => navigate(next === 'add' ? '/progreso/nueva' : '/progreso/evolucion');
     
     const prefs = user?.measurement_prefs || ["Pecho", "Glúteos", "Brazos", "Piernas"];
 
-    const [formData, setFormData] = useState({
-        weight: '',
-        data: {}
-    });
+    const editingEntry = editingId ? measurements.find(m => m.id === editingId) : null;
+    const [formData, setFormData] = useState(() => editingEntry ? entryToForm(editingEntry) : EMPTY_FORM);
 
-    const [editingId, setEditingId] = useState(null);
+    // Al entrar o salir de /progreso/evolucion/:id/editar, cargar o vaciar el formulario
+    const [formFor, setFormFor] = useState(editingEntry?.id ?? null);
+    if ((editingEntry?.id ?? null) !== formFor) {
+        setFormFor(editingEntry?.id ?? null);
+        setFormData(editingEntry ? entryToForm(editingEntry) : EMPTY_FORM);
+    }
     const [measVisible, setMeasVisible] = useState(5);
     const [showConfig, setShowConfig] = useState(false);
     const [newPref, setNewPref] = useState('');
@@ -36,7 +58,6 @@ export function ProgressView() {
 
         if (editingId) {
             updateMeasurement(editingId, { weight: formData.weight, data: cleanData });
-            setEditingId(null);
             setActiveTab('history');
         } else {
             const newEntry = {
@@ -53,21 +74,7 @@ export function ProgressView() {
     };
 
     const handleEdit = (entry) => {
-        const migratedData = entry.data || {
-            Pecho: entry.chest,
-            Glúteos: entry.waist,
-            Brazos: entry.arms,
-            Piernas: entry.legs
-        };
-        const cleanData = {};
-        for(const k in migratedData) { if(migratedData[k]) cleanData[k] = migratedData[k]; }
-
-        setFormData({
-            weight: entry.weight || '',
-            data: cleanData
-        });
-        setEditingId(entry.id);
-        setActiveTab('add');
+        navigate(`/progreso/evolucion/${entry.id}/editar`);
     };
 
     const handleDelete = (id) => {
@@ -198,6 +205,11 @@ export function ProgressView() {
     const sortedMeasurements = [...measurements].sort((a, b) => new Date(b.date) - new Date(a.date));
     const visibleMeasurements = sortedMeasurements.slice(0, measVisible);
 
+    // URL de edición a un registro que no existe: volver a la evolución
+    if (editingId && !editingEntry && !isSyncing) {
+        return <Navigate to="/progreso/evolucion" replace />;
+    }
+
     return (
         <div className="stack" style={{ '--gap': '1.25rem', paddingBottom: '2rem' }}>
             <div className="page-head">
@@ -211,14 +223,14 @@ export function ProgressView() {
                 <button
                     style={{ flex: 1 }}
                     aria-pressed={activeTab === 'history'}
-                    onClick={() => { setActiveTab('history'); setEditingId(null); setMeasVisible(5); }}
+                    onClick={() => { setActiveTab('history'); setMeasVisible(5); }}
                 >
                     Evolución
                 </button>
                 <button
                     style={{ flex: 1 }}
                     aria-pressed={activeTab === 'add'}
-                    onClick={() => { setActiveTab('add'); setEditingId(null); setFormData({ weight: '', data: {} }); }}
+                    onClick={() => { setActiveTab('add'); setFormData(EMPTY_FORM); }}
                 >
                     {editingId ? 'Editar registro' : 'Nueva medición'}
                 </button>
@@ -318,7 +330,7 @@ export function ProgressView() {
                         {editingId ? 'Guardar cambios' : 'Guardar medición'}
                     </button>
                     {editingId && (
-                        <button type="button" className="btn btn--ghost btn--block" onClick={() => { setEditingId(null); setActiveTab('history'); }}>
+                        <button type="button" className="btn btn--ghost btn--block" onClick={() => setActiveTab('history')}>
                             Cancelar
                         </button>
                     )}
