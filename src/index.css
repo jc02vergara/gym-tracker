@@ -1,4 +1,5 @@
 @import "./styles/variables.css";
+@import "./styles/ui.css";
 
 * {
   box-sizing: border-box;
@@ -7,11 +8,15 @@
 button {
   cursor: pointer;
   font-family: inherit;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, transform 0.12s ease;
 }
 
-/* Hide number input arrows/spinners for better styling */
-
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid var(--text-main);
+  outline-offset: 2px;
+}
 
 /* Hide number input arrows/spinners for better styling */
 input[type="number"]::-webkit-inner-spin-button,
@@ -26,13 +31,26 @@ input[type="number"] {
 }
 
 input,
-select {
+select,
+textarea {
   font-family: inherit;
-  background: var(--bg-card);
-  border: var(--glass-border);
+  background: var(--bg-field);
+  border: 1px solid var(--line);
   color: var(--text-main);
   padding: 0.5rem 1rem;
   border-radius: var(--radius-sm);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-faint);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--primary);
 }
 
 h1,
@@ -40,4 +58,15 @@ h2,
 h3 {
   margin: 0;
   line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useStore } from '../hooks/useStore';
-import { Activity, TrendingUp, Flame, Trophy, BarChart2, Calculator, X, Info } from 'lucide-react';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, AreaChart, Area, CartesianGrid } from 'recharts';
+import { Calculator, X } from 'lucide-react';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, AreaChart, Area, CartesianGrid } from 'recharts';
+import { chartColors } from '../utils/theme';
 
 export function AnalyticsView() {
     const { logs, routines, sessions } = useStore();
@@ -10,7 +11,6 @@ export function AnalyticsView() {
     const [show1RMModal, setShow1RMModal] = useState(false);
     const [rmWeight, setRmWeight] = useState('');
     const [rmReps, setRmReps] = useState('');
-    const [activeInfo, setActiveInfo] = useState(null);
     const [selectedCalDay, setSelectedCalDay] = useState(null);
 
     const calculated1RM = useMemo(() => {
@@ -260,544 +260,406 @@ export function AnalyticsView() {
 
 
     // Helpers
-    const TooltipInfo = ({ id, text, side = 'left' }) => {
-        const popupStyle = {
-            position: 'absolute',
-            top: '100%',
-            marginTop: '8px',
-            background: 'var(--bg-app)',
-            border: '1px solid var(--primary)',
-            padding: '0.75rem',
-            borderRadius: '12px',
-            zIndex: 1000,
-            width: '220px',
-            fontSize: '0.8rem',
-            color: 'white',
-            boxShadow: '0 10px 25px rgba(0,0,0,0.8)',
-            fontWeight: 'normal',
-            lineHeight: '1.4',
-            textAlign: 'left',
-            wordBreak: 'break-word',
-            ...(side === 'left' ? { right: 0 } : { left: 0 })
-        };
+    const intensityLevel = (volume, steps) => {
+        if (!volume) return 0;
+        if (volume < steps[0]) return 1;
+        if (volume < steps[1]) return 2;
+        return 3;
+    };
+
+    const MONTH_NAMES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const DAY_NAMES = ['L','M','X','J','V','S','D'];
+
+    // Resolve exercise name helper
+    const resolveExName = (exId) => {
+        if (!exId) return 'Ejercicio';
+        for (const r of routines) {
+            const ex = r.exercises?.find(e => e.id === exId);
+            if (ex) return ex.name;
+        }
+        return 'Ejercicio';
+    };
+
+    const { yearCalendarMap, currentYear } = stats;
+    const calendarMonths = yearCalendarMap ? Array.from({ length: 12 }, (_, mi) => {
+        const firstDay = new Date(currentYear, mi, 1);
+        const lastDay = new Date(currentYear, mi + 1, 0);
+        // Monday-first offset
+        const startOffset = (firstDay.getDay() + 6) % 7;
+        const days = [];
+        for (let i = 0; i < startOffset; i++) days.push(null);
+        for (let d = 1; d <= lastDay.getDate(); d++) {
+            const dateStr = new Date(currentYear, mi, d).toLocaleDateString('sv-SE');
+            days.push({ d, dateStr, data: yearCalendarMap.get(dateStr) });
+        }
+        return { name: MONTH_NAMES[mi], days };
+    }) : [];
+
+    // Heatmap laid out in week columns, Monday on top
+    const heatmapOffset = stats.heatmap.length ? (stats.heatmap[0].date.getDay() + 6) % 7 : 0;
+    const topMax = stats.topExercises[0]?.sets || 1;
+    const formatK = (n) => (n >= 1000 ? `${(n / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} mil` : Math.round(n).toLocaleString('es-ES'));
+
+    if (!logs || logs.length === 0) {
         return (
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <span
-                    onClick={(e) => { e.preventDefault(); e.stopPropagation(); setActiveInfo(activeInfo === id ? null : id); }}
-                    style={{ display: 'flex', cursor: 'pointer', padding: '4px', background: activeInfo === id ? 'rgba(255,255,255,0.1)' : 'transparent', borderRadius: '50%', transition: 'all 0.2s' }}
-                >
-                    <Info size={14} style={{ opacity: activeInfo === id ? 1 : 0.5 }} color={activeInfo === id ? 'var(--primary)' : 'currentColor'} />
-                </span>
-                {activeInfo === id && (
-                    <div style={popupStyle}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '4px' }}>
-                            <strong style={{ color: 'var(--primary)' }}>Información</strong>
-                            <X size={14} style={{ cursor: 'pointer', opacity: 0.7 }} onClick={(e) => { e.stopPropagation(); setActiveInfo(null); }} />
-                        </div>
-                        {text}
+            <div className="stack" style={{ '--gap': '1.25rem', paddingBottom: '2rem' }}>
+                <div className="page-head">
+                    <div>
+                        <h1 className="page-title">Estadísticas</h1>
+                        <p className="page-sub">Tu historial en números</p>
                     </div>
-                )}
+                </div>
+                <div className="card empty">
+                    <p className="empty__title">Todavía no hay datos</p>
+                    <p style={{ margin: 0 }}>Registra tu primera serie en Entrenar y aquí verás tu constancia y tu carga.</p>
+                </div>
             </div>
         );
-    };
-
-
-    const getIntensityColor = (volume) => {
-        if (volume === 0) return 'rgba(255,255,255,0.05)';
-        if (volume < 5000) return 'rgba(34, 211, 238, 0.4)';
-        if (volume < 10000) return 'rgba(34, 211, 238, 0.7)';
-        return 'var(--primary)';
-    };
+    }
 
     return (
-        <div style={{ paddingBottom: '90px', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            {/* Header */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '0.5rem' }}>
-                <div style={{ padding: '0.75rem', background: 'rgba(34, 211, 238, 0.1)', borderRadius: '16px', color: 'var(--primary)' }}>
-                    <BarChart2 size={28} />
-                </div>
+        <div className="stack" style={{ '--gap': '1.25rem', paddingBottom: '2rem' }}>
+            <div className="page-head">
                 <div>
-                    <h2 style={{ margin: 0, fontSize: '1.8rem', fontWeight: '900', color: 'white' }}>Estadísticas</h2>
-                    <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.85rem' }}>Tu progreso en números</p>
+                    <h1 className="page-title">Estadísticas</h1>
+                    <p className="page-sub">Tu historial en números</p>
                 </div>
             </div>
 
-            {/* Impact Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
-                <div style={cardStyle}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', color: 'var(--text-muted)' }}>
-                        <Activity size={16} /> <span style={{ fontSize: '0.8rem', fontWeight: 'bold', flex: 1 }}>Días Entrenados</span>
-                        <TooltipInfo id="workouts" side="right" text="Días distintos en los que has registrado al menos un ejercicio" />
+            <section className="stack" style={{ '--gap': '0.75rem' }} aria-labelledby="stats-consistency">
+                <div className="section-head"><h2 className="section-title" id="stats-consistency">Constancia</h2></div>
+                <div className="stat-grid stat-grid--2">
+                    <div className="stat">
+                        <p className="stat__label">Racha actual</p>
+                        <p className="stat__value" style={{ color: stats.currentStreak > 0 ? 'var(--primary)' : undefined }}>
+                            {stats.currentStreak}<span className="stat__unit">{stats.currentStreak === 1 ? 'día' : 'días'}</span>
+                        </p>
+                        <p className="stat__note">Seguidos. Se corta tras dos días sin entrenar.</p>
                     </div>
-                    <div style={{ fontSize: '2rem', fontWeight: '900', color: 'white' }}>
-                        {stats.totalWorkouts} <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 'normal' }}>días</span>
+                    <div className="stat">
+                        <p className="stat__label">Mejor racha</p>
+                        <p className="stat__value">{stats.bestStreak}<span className="stat__unit">{stats.bestStreak === 1 ? 'día' : 'días'}</span></p>
+                        <p className="stat__note">Tu récord de días seguidos.</p>
                     </div>
-                </div>
-                <div style={cardStyle}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', color: 'var(--primary)' }}>
-                        <TrendingUp size={16} /> <span style={{ fontSize: '0.8rem', fontWeight: 'bold', flex: 1 }}>Volumen Total</span>
-                        <TooltipInfo id="volume" side="left" text="Suma total del peso que has levantado en toda tu historia (Series × Repes × Peso)" />
+                    <div className="stat">
+                        <p className="stat__label">Días entrenados</p>
+                        <p className="stat__value">{stats.totalWorkouts}<span className="stat__unit">días</span></p>
+                        <p className="stat__note">Con al menos un ejercicio registrado.</p>
                     </div>
-                    <div style={{ fontSize: '1.8rem', fontWeight: '900', color: 'white' }}>
-                        {(stats.totalVolume / 1000).toFixed(1)}<span style={{ fontSize: '1rem', color: 'var(--text-muted)', fontWeight: 'normal' }}>k kg</span>
-                    </div>
-                </div>
-                <div style={cardStyle}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', color: 'var(--secondary)' }}>
-                        <BarChart2 size={16} /> <span style={{ fontSize: '0.8rem', fontWeight: 'bold', flex: 1 }}>Total Series</span>
-                        <TooltipInfo id="sets" side="right" text="Cantidad total de series individuales que has completado" />
-                    </div>
-                    <div style={{ fontSize: '1.8rem', fontWeight: '900', color: 'white' }}>
-                        {stats.totalSets} <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 'normal' }}>series</span>
-                    </div>
-                </div>
-                <div style={cardStyle}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', color: '#a855f7' }}>
-                        <TrendingUp size={16} /> <span style={{ fontSize: '0.8rem', fontWeight: 'bold', flex: 1 }}>Peso Máximo</span>
-                        <TooltipInfo id="maxWeight" side="left" text="El peso más alto absoluto que has levantado en un único ejercicio (convertido a kg)" />
-                    </div>
-                    <div style={{ fontSize: '1.8rem', fontWeight: '900', color: 'white' }}>
-                        {stats.maxWeight} <span style={{ fontSize: '1rem', color: 'var(--text-muted)', fontWeight: 'normal' }}>kg</span>
+                    <div className="stat">
+                        <p className="stat__label">{totalSessionHrs !== null ? 'Tiempo entrenado' : 'Tiempo estimado'}</p>
+                        <p className="stat__value">
+                            {totalSessionHrs !== null ? Number(totalSessionHrs).toLocaleString('es-ES') : stats.estimatedTimeHrs}<span className="stat__unit">h</span>
+                        </p>
+                        <p className="stat__note">
+                            {totalSessionHrs !== null
+                                ? `Suma de ${sessions?.length || 0} sesiones.`
+                                : 'Calculado a 2,5 min por serie. Usa Empezar para medirlo.'}
+                        </p>
                     </div>
                 </div>
-                <div style={{ ...cardStyle, background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.1) 0%, rgba(249, 115, 22, 0.1) 100%)', borderColor: 'rgba(239, 68, 68, 0.2)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', color: '#f87171' }}>
-                        <Flame size={16} /> <span style={{ fontSize: '0.8rem', fontWeight: 'bold', flex: 1 }}>Racha Actual</span>
-                        <TooltipInfo id="currentStreak" side="right" text="Días consecutivos que llevas entrenando. La racha se pierde si pasan 2 días completos sin entrenar." />
-                    </div>
-                    <div style={{ fontSize: '2rem', fontWeight: '900', color: '#f87171' }}>
-                        {stats.currentStreak} <span style={{ fontSize: '0.9rem', color: 'rgba(248, 113, 113, 0.7)', fontWeight: 'normal' }}>días</span>
-                    </div>
-                </div>
-                <div style={{ ...cardStyle, background: 'linear-gradient(135deg, rgba(234, 179, 8, 0.1) 0%, rgba(250, 204, 21, 0.1) 100%)', borderColor: 'rgba(234, 179, 8, 0.2)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem', color: '#fbbf24' }}>
-                        <Trophy size={16} /> <span style={{ fontSize: '0.8rem', fontWeight: 'bold', flex: 1 }}>Mejor Racha</span>
-                        <TooltipInfo id="bestStreak" side="left" text="Tu récord máximo histórico de más días consecutivos entrenados sin fallar." />
-                    </div>
-                    <div style={{ fontSize: '2rem', fontWeight: '900', color: '#fbbf24' }}>
-                        {stats.bestStreak} <span style={{ fontSize: '0.9rem', color: 'rgba(251, 191, 36, 0.7)', fontWeight: 'normal' }}>días</span>
-                    </div>
-                </div>
-                <div style={{ ...cardStyle, gridColumn: '1 / -1', background: 'rgba(255,255,255,0.02)', textAlign: 'center' }}>
-                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '0.5rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '1px' }}>
-                         {totalSessionHrs !== null ? '⏱ Tiempo Entrenado' : 'Tiempo Estimado'}
-                         <TooltipInfo id="time" text={totalSessionHrs !== null ? `Suma real de todas tus sesiones de entrenamiento registradas (${sessions?.length || 0} sesiones).` : "Estimación asumiendo un promedio de 2.5 minutos por serie completada. Registra sesiones con el botón Iniciar para ver tiempo real."} />
-                     </div>
-                     <div style={{ fontSize: '1.5rem', fontWeight: '900', color: 'white' }}>
-                         {totalSessionHrs !== null ? totalSessionHrs : stats.estimatedTimeHrs} <span style={{ fontSize: '1rem', color: 'var(--text-muted)', fontWeight: 'normal' }}>horas</span>
-                     </div>
-                     {totalSessionHrs !== null && (
-                         <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '4px' }}>{sessions?.length} sesiones registradas</div>
-                     )}
-                </div>
-            </div>
+            </section>
 
+            <section className="card stack" style={{ '--gap': '0.875rem' }} aria-labelledby="stats-heatmap">
+                <div>
+                    <h2 className="card-title" id="stats-heatmap">Últimos 90 días</h2>
+                    <p className="card-sub">Cada casilla es un día. Más oscura, más volumen.</p>
+                </div>
+                <div className="heatmap" role="img" aria-label={`${stats.heatmap.filter(d => d.trained).length} días entrenados en los últimos 90`}>
+                    {Array.from({ length: heatmapOffset }).map((_, i) => <span key={`o-${i}`} className="heat-cell heat-cell--empty" />)}
+                    {stats.heatmap.map((day) => (
+                        <span
+                            key={day.dateStr}
+                            className="heat-cell"
+                            data-level={intensityLevel(day.volume, [5000, 10000])}
+                            title={`${day.date.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}: ${day.trained ? `${Math.round(day.volume).toLocaleString('es-ES')} kg` : 'descanso'}`}
+                        />
+                    ))}
+                </div>
+                <div className="heat-legend" aria-hidden="true">
+                    <span>Menos</span>
+                    {[0, 1, 2, 3].map(l => <span key={l} className="heat-cell" data-level={l} />)}
+                    <span>Más</span>
+                </div>
+            </section>
 
-            {/* Monthly Progress Chart */}
-            <div style={sectionStyle}>
-                <h3 style={sectionTitleStyle}>Progreso Mensual (Volumen)</h3>
+            <section className="stack" style={{ '--gap': '0.75rem' }} aria-labelledby="stats-load">
+                <div className="section-head"><h2 className="section-title" id="stats-load">Carga</h2></div>
+                <div className="stat-grid stat-grid--3">
+                    <div className="stat">
+                        <p className="stat__label">Volumen total</p>
+                        <p className="stat__value">{formatK(stats.totalVolume)}<span className="stat__unit">kg</span></p>
+                        <p className="stat__note">Peso × reps × series.</p>
+                    </div>
+                    <div className="stat">
+                        <p className="stat__label">Series hechas</p>
+                        <p className="stat__value">{stats.totalSets.toLocaleString('es-ES')}</p>
+                    </div>
+                    <div className="stat">
+                        <p className="stat__label">Peso máximo</p>
+                        <p className="stat__value">{stats.maxWeight.toLocaleString('es-ES')}<span className="stat__unit">kg</span></p>
+                        <p className="stat__note">En un solo ejercicio.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section className="card" style={{ padding: '1.25rem 0.5rem 0.5rem' }} aria-labelledby="stats-monthly">
+                <div style={{ padding: '0 0.75rem 0.75rem' }}>
+                    <h2 className="card-title" id="stats-monthly">Volumen por mes</h2>
+                    <p className="card-sub">Últimos 6 meses, en kg</p>
+                </div>
                 {stats.monthlyProgress.length === 0 ? (
-                    <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', textAlign: 'center', padding: '1rem' }}>No hay datos aún.</p>
+                    <p className="muted" style={{ padding: '0 0.75rem 0.75rem', margin: 0 }}>No hay datos aún.</p>
                 ) : (
-                    <div style={{ height: '200px', marginTop: '1.5rem' }}>
+                    <div className="chart-box" style={{ height: 200 }}>
                         <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={stats.monthlyProgress} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                            <AreaChart data={stats.monthlyProgress} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
                                 <defs>
                                     <linearGradient id="colorMonth" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.4}/>
-                                        <stop offset="95%" stopColor="var(--primary)" stopOpacity={0}/>
+                                        <stop offset="0%" stopColor={chartColors.primary} stopOpacity={0.22}/>
+                                        <stop offset="100%" stopColor={chartColors.primary} stopOpacity={0}/>
                                     </linearGradient>
                                 </defs>
-                                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-                                <XAxis dataKey="month" stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} dy={10} />
-                                <YAxis stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} dx={-10} tickFormatter={(val) => Math.round(val/1000) + 'k'} />
+                                <CartesianGrid stroke={chartColors.grid} vertical={false} />
+                                <XAxis dataKey="month" stroke={chartColors.axis} fontSize={12} tickLine={false} axisLine={false} dy={8} />
+                                <YAxis stroke={chartColors.axis} fontSize={12} tickLine={false} axisLine={false} width={44} tickFormatter={(val) => (val >= 1000 ? `${Math.round(val / 1000)}k` : val)} />
                                 <Tooltip
-                                    cursor={{ stroke: 'rgba(255,255,255,0.1)', strokeWidth: 2, strokeDasharray: '4 4' }}
+                                    cursor={{ stroke: chartColors.axis, strokeWidth: 1 }}
                                     content={({ active, payload }) => {
                                         if (active && payload && payload.length) {
+                                            const { month, fullMonth } = payload[0].payload;
                                             return (
-                                                <div style={{ background: 'rgba(15,23,42,0.95)', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
-                                                    <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 'bold' }}>{payload[0].payload.fullMonth}</p>
-                                                    <p style={{ margin: 0, color: 'var(--primary)', fontSize: '1.1rem', fontWeight: '900' }}>
-                                                        {Math.round(payload[0].value).toLocaleString()} <span style={{fontSize: '0.8rem', fontWeight: 'normal'}}>kg</span>
-                                                    </p>
+                                                <div className="chart-tip">
+                                                    <p className="chart-tip__label">{month} {fullMonth.slice(0, 4)}</p>
+                                                    <p className="chart-tip__value">{Math.round(payload[0].value).toLocaleString('es-ES')} kg</p>
                                                 </div>
                                             );
                                         }
                                         return null;
                                     }}
                                 />
-                                <Area type="monotone" dataKey="volume" stroke="var(--primary)" strokeWidth={3} fillOpacity={1} fill="url(#colorMonth)" dot={{ r: 4, fill: 'var(--bg-card)', stroke: 'var(--primary)', strokeWidth: 2 }} activeDot={{ r: 6, fill: 'var(--primary)', stroke: 'white', strokeWidth: 2 }} />
+                                <Area type="monotone" dataKey="volume" stroke={chartColors.primary} strokeWidth={2} fillOpacity={1} fill="url(#colorMonth)" dot={{ r: 3, fill: chartColors.surface, stroke: chartColors.primary, strokeWidth: 2 }} activeDot={{ r: 5, fill: chartColors.primary, stroke: chartColors.surface, strokeWidth: 2 }} />
                             </AreaChart>
                         </ResponsiveContainer>
                     </div>
                 )}
-            </div>
+            </section>
 
-            {/* Weekly Distribution Chart */}
-            <div style={sectionStyle}>
-                <h3 style={sectionTitleStyle}>Distribución Semanal</h3>
-                <p style={{ margin: '0 0 1rem 0', color: 'var(--text-muted)', fontSize: '0.85rem' }}>Qué días eres más constante (Series completadas)</p>
-                <div style={{ height: '180px' }}>
+            <section className="card" style={{ padding: '1.25rem 0.5rem 0.5rem' }} aria-labelledby="stats-weekly">
+                <div style={{ padding: '0 0.75rem 0.75rem' }}>
+                    <h2 className="card-title" id="stats-weekly">Qué días entrenas</h2>
+                    <p className="card-sub">Series hechas por día de la semana, en total</p>
+                </div>
+                <div className="chart-box" style={{ height: 180 }}>
                     <ResponsiveContainer width="100%" height="100%">
-                        <BarChart data={stats.weeklyDistribution} margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-                            <XAxis dataKey="day" stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} dy={10} />
-                            <YAxis stroke="var(--text-muted)" fontSize={11} tickLine={false} axisLine={false} dx={-10} />
-                            <Tooltip 
-                                cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                        <BarChart data={stats.weeklyDistribution} margin={{ top: 4, right: 12, left: -12, bottom: 0 }}>
+                            <CartesianGrid stroke={chartColors.grid} vertical={false} />
+                            <XAxis dataKey="day" stroke={chartColors.axis} fontSize={12} tickLine={false} axisLine={false} dy={8} />
+                            <YAxis stroke={chartColors.axis} fontSize={12} tickLine={false} axisLine={false} width={44} allowDecimals={false} />
+                            <Tooltip
+                                cursor={{ fill: 'rgba(255,255,255,0.04)' }}
                                 content={({ active, payload }) => {
                                     if (active && payload && payload.length) {
                                         return (
-                                            <div style={{ background: 'rgba(15,23,42,0.95)', padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
-                                                <p style={{ margin: 0, color: 'white', fontWeight: 'bold' }}>{payload[0].payload.day}</p>
-                                                <p style={{ margin: 0, color: 'var(--secondary)', fontSize: '0.9rem' }}>{payload[0].value} series históricas</p>
+                                            <div className="chart-tip">
+                                                <p className="chart-tip__label">{payload[0].payload.day}</p>
+                                                <p className="chart-tip__value">{payload[0].value} series</p>
                                             </div>
                                         );
                                     }
                                     return null;
                                 }}
                             />
-                            <Bar dataKey="sets" fill="var(--secondary)" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                            <Bar dataKey="sets" fill={chartColors.secondary} radius={[4, 4, 0, 0]} maxBarSize={36} />
                         </BarChart>
                     </ResponsiveContainer>
                 </div>
-            </div>
+            </section>
 
-            {/* Heatmap */}
-            <div style={sectionStyle}>
-                <h3 style={sectionTitleStyle}>Consistencia (Últimos 90 días)</h3>
-                <div style={{ display: 'flex', gap: '2px', flexWrap: 'wrap', marginTop: '1rem' }}>
-                    {stats.heatmap.map((day, i) => (
-                        <div 
-                            key={day.dateStr}
-                            title={`${day.dateStr}: ${day.trained ? 'Entrenado' : 'Descanso'} ${day.volume > 0 ? `(${Math.round(day.volume)} kg volume)` : ''}`}
-                            style={{
-                                width: '12px',
-                                height: '12px',
-                                borderRadius: '3px',
-                                background: getIntensityColor(day.volume),
-                                transition: 'all 0.2s',
-                                border: '1px solid rgba(0,0,0,0.2)'
-                            }}
-                        />
+            <section className="card stack" style={{ '--gap': '0.875rem' }} aria-labelledby="stats-top">
+                <div>
+                    <h2 className="card-title" id="stats-top">Ejercicios más trabajados</h2>
+                    <p className="card-sub">Por series hechas</p>
+                </div>
+                {stats.topExercises.length === 0 ? (
+                    <p className="muted" style={{ margin: 0 }}>No hay datos suficientes aún.</p>
+                ) : (
+                    <ol className="rank-list">
+                        {stats.topExercises.map((ex, index) => (
+                            <li key={ex.id}>
+                                <div className="row row--between" style={{ '--gap': '0.75rem' }}>
+                                    <span className="rank-list__name">{ex.name}</span>
+                                    <span className="num muted" style={{ fontSize: '0.875rem' }}>{ex.sets}</span>
+                                </div>
+                                <div className="rank-list__bar" aria-hidden="true">
+                                    <span style={{ width: `${(ex.sets / topMax) * 100}%`, background: index === 0 ? 'var(--primary)' : 'var(--line-strong)' }} />
+                                </div>
+                            </li>
+                        ))}
+                    </ol>
+                )}
+            </section>
+
+            <section className="card stack" style={{ '--gap': '1rem' }} aria-labelledby="stats-calendar">
+                <div>
+                    <h2 className="card-title" id="stats-calendar">Calendario {currentYear}</h2>
+                    <p className="card-sub">Toca un día entrenado para ver qué hiciste.</p>
+                </div>
+                <div className="year-grid">
+                    {calendarMonths.map((month) => (
+                        <div key={month.name}>
+                            <p className="year-grid__month">{month.name}</p>
+                            <div className="month-grid">
+                                {DAY_NAMES.map((dn, i) => (
+                                    <span key={i} className="month-grid__dow" aria-hidden="true">{dn}</span>
+                                ))}
+                                {month.days.map((cell, ci) => {
+                                    if (!cell) return <span key={`e-${ci}`} />;
+                                    const trained = !!cell.data;
+                                    const hasNote = cell.data?.logs?.some(l => l.notes);
+                                    if (!trained) {
+                                        return <span key={cell.dateStr} className="cal-day">{cell.d}</span>;
+                                    }
+                                    return (
+                                        <button
+                                            key={cell.dateStr}
+                                            className="cal-day cal-day--on"
+                                            data-level={intensityLevel(cell.data.volume, [3000, 8000])}
+                                            onClick={() => setSelectedCalDay({ dateStr: cell.dateStr, data: cell.data })}
+                                            aria-label={`${cell.d} de ${month.name}${hasNote ? ', con nota' : ''}`}
+                                        >
+                                            {cell.d}
+                                            {hasNote && <span className="cal-day__note" aria-hidden="true" />}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
                     ))}
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                    <span>Menos</span>
-                    <div style={{ width: '10px', height: '10px', borderRadius: '2px', background: 'rgba(255,255,255,0.05)' }} />
-                    <div style={{ width: '10px', height: '10px', borderRadius: '2px', background: 'rgba(34, 211, 238, 0.4)' }} />
-                    <div style={{ width: '10px', height: '10px', borderRadius: '2px', background: 'rgba(34, 211, 238, 0.7)' }} />
-                    <div style={{ width: '10px', height: '10px', borderRadius: '2px', background: 'var(--primary)' }} />
-                    <span>Más</span>
+                <div className="heat-legend" style={{ justifyContent: 'flex-start' }}>
+                    <span className="row" style={{ '--gap': '0.375rem' }}><span className="heat-cell" data-level="1" /> Ligero</span>
+                    <span className="row" style={{ '--gap': '0.375rem' }}><span className="heat-cell" data-level="3" /> Intenso</span>
+                    <span className="row" style={{ '--gap': '0.375rem' }}><span className="cal-day__note" style={{ position: 'static' }} /> Con nota</span>
                 </div>
-            </div>
+            </section>
 
-            {/* Top Exercises */}
-            <div style={sectionStyle}>
-                <h3 style={sectionTitleStyle}>Ejercicios con Más Series Completadas</h3>
-                {stats.topExercises.length === 0 ? (
-                    <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', textAlign: 'center', padding: '1rem' }}>No hay datos suficientes aún.</p>
-                ) : (
-                    <div style={{ height: '250px', marginTop: '1rem' }}>
-                        <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={stats.topExercises} layout="vertical" margin={{ top: 0, right: 30, left: 10, bottom: 0 }}>
-                                <XAxis type="number" hide />
-                                <YAxis 
-                                    dataKey="name" 
-                                    type="category" 
-                                    axisLine={false} 
-                                    tickLine={false} 
-                                    width={120} 
-                                    tick={{ fill: 'white', fontSize: 11 }} 
-                                />
-                                <Tooltip 
-                                    cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-                                    content={({ active, payload }) => {
-                                        if (active && payload && payload.length) {
-                                            return (
-                                                <div style={{ background: 'rgba(15,23,42,0.95)', padding: '0.5rem 1rem', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>
-                                                    <p style={{ margin: 0, color: 'white', fontWeight: 'bold' }}>{payload[0].payload.name}</p>
-                                                    <p style={{ margin: 0, color: 'var(--primary)', fontSize: '0.9rem' }}>{payload[0].value} series realizadas</p>
-                                                </div>
-                                            );
-                                        }
-                                        return null;
-                                    }}
-                                />
-                                <Bar dataKey="sets" radius={[0, 4, 4, 0]} maxBarSize={30}>
-                                    {stats.topExercises.map((entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={index === 0 ? 'var(--primary)' : 'rgba(34, 211, 238, 0.5)'} />
-                                    ))}
-                                </Bar>
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
-                )}
-            </div>
+            <section className="card stack" style={{ '--gap': '0.75rem' }} aria-labelledby="stats-tools">
+                <div>
+                    <h2 className="card-title" id="stats-tools">Calcular tu 1RM</h2>
+                    <p className="card-sub">Estima el peso máximo que levantarías una vez y tus porcentajes de trabajo.</p>
+                </div>
+                <button className="btn btn--block" onClick={() => setShow1RMModal(true)}>
+                    <Calculator size={18} aria-hidden="true" /> Abrir calculadora
+                </button>
+            </section>
 
-            {/* Year Calendar */}
-            {(() => {
-                const MONTH_NAMES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-                const DAY_NAMES = ['L','M','X','J','V','S','D'];
-                const { yearCalendarMap, currentYear } = stats;
-
-                const getCalColor = (volume) => {
-                    if (!volume || volume === 0) return 'rgba(255,255,255,0.06)';
-                    if (volume < 3000) return 'rgba(34,211,238,0.35)';
-                    if (volume < 8000) return 'rgba(34,211,238,0.65)';
-                    return 'var(--primary)';
-                };
-
-                const months = Array.from({ length: 12 }, (_, mi) => {
-                    const firstDay = new Date(currentYear, mi, 1);
-                    const lastDay = new Date(currentYear, mi + 1, 0);
-                    // Monday-first offset
-                    const startOffset = (firstDay.getDay() + 6) % 7;
-                    const days = [];
-                    for (let i = 0; i < startOffset; i++) days.push(null);
-                    for (let d = 1; d <= lastDay.getDate(); d++) {
-                        const dateObj = new Date(currentYear, mi, d);
-                        const dateStr = dateObj.toLocaleDateString('sv-SE');
-                        const data = yearCalendarMap.get(dateStr);
-                        days.push({ d, dateStr, data });
-                    }
-                    return { name: MONTH_NAMES[mi], days };
+            {selectedCalDay && (() => {
+                const { dateStr, data } = selectedCalDay;
+                const dayLogs = data.logs || [];
+                // Group by exercise
+                const byExercise = new Map();
+                dayLogs.forEach(log => {
+                    const key = log.exerciseId || 'unknown';
+                    if (!byExercise.has(key)) byExercise.set(key, { name: resolveExName(log.exerciseId), entries: [] });
+                    byExercise.get(key).entries.push(log);
                 });
-
-                // Resolve exercise name helper
-                const resolveExName = (exId) => {
-                    if (!exId) return 'Ejercicio';
-                    for (const r of routines) {
-                        const ex = r.exercises?.find(e => e.id === exId);
-                        if (ex) return ex.name;
-                    }
-                    return 'Ejercicio';
-                };
+                const notes = dayLogs.filter(l => l.notes).map(l => l.notes);
+                const [, month, day] = dateStr.split('-');
+                const displayDate = `${parseInt(day)} de ${MONTH_NAMES[parseInt(month) - 1].toLowerCase()} de ${currentYear}`;
 
                 return (
-                    <>
-                    <div style={sectionStyle}>
-                        <h3 style={sectionTitleStyle}>Calendario {currentYear}</h3>
-                        <p style={{ margin: '0.25rem 0 1rem', color: 'var(--text-muted)', fontSize: '0.82rem' }}>Toca un día entrenado para ver el detalle</p>
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
-                            {months.map((month) => (
-                                <div key={month.name}>
-                                    <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--primary)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>{month.name}</div>
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px' }}>
-                                        {DAY_NAMES.map(dn => (
-                                            <div key={dn} style={{ fontSize: '0.55rem', color: 'var(--text-muted)', textAlign: 'center', paddingBottom: '2px' }}>{dn}</div>
-                                        ))}
-                                        {month.days.map((cell, ci) => {
-                                            if (!cell) return <div key={`e-${ci}`} />;
-                                            const trained = !!cell.data;
-                                            return (
-                                                <div
-                                                    key={cell.dateStr}
-                                                    onClick={() => trained && setSelectedCalDay({ dateStr: cell.dateStr, data: cell.data })}
-                                                    style={{
-                                                        aspectRatio: '1',
-                                                        borderRadius: '3px',
-                                                        background: getCalColor(cell.data?.volume),
-                                                        cursor: trained ? 'pointer' : 'default',
-                                                        border: trained ? '1px solid rgba(34,211,238,0.3)' : '1px solid transparent',
-                                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                        fontSize: '0.5rem', color: trained ? 'white' : 'rgba(255,255,255,0.2)',
-                                                        fontWeight: trained ? '700' : '400',
-                                                        transition: 'all 0.15s',
-                                                        position: 'relative'
-                                                    }}
-                                                >
-                                                    {cell.d}
-                                                    {cell.data?.logs?.some(l => l.notes) && (
-                                                        <div style={{ position: 'absolute', top: '1px', right: '1px', width: '3px', height: '3px', borderRadius: '50%', background: '#fbbf24' }} />
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
+                    <div className="overlay" onClick={() => setSelectedCalDay(null)}>
+                        <div className="sheet stack" style={{ '--gap': '1rem' }} role="dialog" aria-modal="true" aria-labelledby="day-title" onClick={e => e.stopPropagation()}>
+                            <div className="row row--between" style={{ alignItems: 'flex-start' }}>
+                                <div>
+                                    <h2 className="card-title" id="day-title" style={{ fontSize: '1.25rem' }}>{displayDate}</h2>
+                                    <p className="card-sub num">{Math.round(data.volume).toLocaleString('es-ES')} kg de volumen</p>
+                                </div>
+                                <button className="icon-btn" onClick={() => setSelectedCalDay(null)} aria-label="Cerrar" autoFocus>
+                                    <X size={22} />
+                                </button>
+                            </div>
+
+                            {Array.from(byExercise.values()).map((ex, ei) => (
+                                <div key={ei} className="stack" style={{ '--gap': '0.375rem' }}>
+                                    <p style={{ margin: 0, fontWeight: 600 }}>{ex.name}</p>
+                                    <table className="mini-table num">
+                                        <thead>
+                                            <tr><th>Peso</th><th>Reps</th><th>Series</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            {ex.entries.map((log, li) => (
+                                                <tr key={li}>
+                                                    <td>{log.weight ? `${log.weight} ${log.unit === 'lbs' ? 'lb' : (log.unit || 'kg')}` : '—'}</td>
+                                                    <td>{log.reps || '—'}</td>
+                                                    <td>{log.completedSets ?? log.sets ?? '—'}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
                                 </div>
                             ))}
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '1rem', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <div style={{ width: '10px', height: '10px', borderRadius: '2px', background: 'rgba(255,255,255,0.06)' }} /> Descanso
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <div style={{ width: '10px', height: '10px', borderRadius: '2px', background: 'rgba(34,211,238,0.35)' }} /> Ligero
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <div style={{ width: '10px', height: '10px', borderRadius: '2px', background: 'var(--primary)' }} /> Intenso
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <div style={{ width: '3px', height: '3px', borderRadius: '50%', background: '#fbbf24' }} /> Nota
-                            </div>
+
+                            {notes.length > 0 && (
+                                <div className="stack" style={{ '--gap': '0.375rem' }}>
+                                    <p className="field__label" style={{ margin: 0 }}>Notas</p>
+                                    {notes.map((n, i) => <p key={i} className="note">{n}</p>)}
+                                </div>
+                            )}
                         </div>
                     </div>
-
-                    {/* Day Detail Modal */}
-                    {selectedCalDay && (() => {
-                        const { dateStr, data } = selectedCalDay;
-                        const dayLogs = data.logs || [];
-                        // Group by exercise
-                        const byExercise = new Map();
-                        dayLogs.forEach(log => {
-                            const key = log.exerciseId || 'unknown';
-                            if (!byExercise.has(key)) byExercise.set(key, { name: resolveExName(log.exerciseId), entries: [] });
-                            byExercise.get(key).entries.push(log);
-                        });
-                        const notes = dayLogs.find(l => l.notes)?.notes;
-                        const [, month, day] = dateStr.split('-');
-                        const displayDate = `${parseInt(day)} de ${MONTH_NAMES[parseInt(month)-1]} de ${currentYear}`;
-
-                        return (
-                            <div style={modalOverlayStyle} onClick={() => setSelectedCalDay(null)}>
-                                <div style={{ ...modalContentStyle, maxWidth: '420px' }} onClick={e => e.stopPropagation()}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '1rem' }}>
-                                        <div>
-                                            <h3 style={{ margin: 0, color: 'white', fontSize: '1.1rem' }}>🏋️ Entrenamiento</h3>
-                                            <p style={{ margin: '2px 0 0', color: 'var(--primary)', fontSize: '0.82rem' }}>{displayDate}</p>
-                                        </div>
-                                        <button onClick={() => setSelectedCalDay(null)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}><X size={22} /></button>
-                                    </div>
-
-                                    {/* Exercises */}
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', maxHeight: '60vh', overflowY: 'auto' }}>
-                                        {Array.from(byExercise.values()).map((ex, ei) => (
-                                            <div key={ei} style={{ background: 'rgba(255,255,255,0.04)', borderRadius: '12px', padding: '0.75rem', border: '1px solid rgba(255,255,255,0.07)' }}>
-                                                <div style={{ fontSize: '0.875rem', fontWeight: '700', color: 'var(--primary)', marginBottom: '0.5rem' }}>{ex.name}</div>
-                                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px', fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600', marginBottom: '6px' }}>
-                                                    <span>Peso</span><span>Reps</span><span>Series</span>
-                                                </div>
-                                                {ex.entries.map((log, li) => {
-                                                    const displayWeight = log.weight ? `${log.weight} ${log.unit || 'kg'}` : '—';
-                                                    const setsCompleted = log.completedSets ?? log.sets ?? '—';
-                                                    return (
-                                                        <div key={li} style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px', fontSize: '0.85rem', color: 'white', padding: '4px 0', borderTop: li > 0 ? '1px solid rgba(255,255,255,0.04)' : 'none' }}>
-                                                            <span style={{ fontWeight: '700' }}>{displayWeight}</span>
-                                                            <span>{log.reps || '—'}</span>
-                                                            <span>{setsCompleted}</span>
-                                                        </div>
-                                                    );
-                                                })}
-                                            </div>
-                                        ))}
-
-                                        {/* Notes */}
-                                        {notes && (
-                                            <div style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.25)', borderRadius: '12px', padding: '0.75rem' }}>
-                                                <div style={{ fontSize: '0.75rem', color: '#fbbf24', fontWeight: '700', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>📝 Observaciones</div>
-                                                <p style={{ margin: 0, color: 'white', fontSize: '0.875rem', lineHeight: '1.5' }}>{notes}</p>
-                                            </div>
-                                        )}
-
-                                        {/* Volume summary */}
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.5rem 0.75rem', background: 'rgba(34,211,238,0.06)', borderRadius: '10px', fontSize: '0.8rem' }}>
-                                            <span style={{ color: 'var(--text-muted)' }}>Volumen total del día</span>
-                                            <span style={{ color: 'var(--primary)', fontWeight: '800' }}>{Math.round(data.volume).toLocaleString()} kg</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        );
-                    })()}
-                    </>
                 );
             })()}
 
-            {/* Tools Section */}
-            <div style={sectionStyle}>
-                <h3 style={sectionTitleStyle}>Herramientas</h3>
-                <p style={{ margin: '0.5rem 0 1rem 0', color: 'var(--text-muted)', fontSize: '0.85rem' }}>Calcula tu repetición máxima y porcentajes de entrenamiento.</p>
-                <button 
-                    onClick={() => setShow1RMModal(true)}
-                    style={{
-                        background: 'linear-gradient(135deg, rgba(34, 211, 238, 0.1) 0%, rgba(34, 211, 238, 0.2) 100%)',
-                        color: 'var(--primary)',
-                        border: '1px solid rgba(34, 211, 238, 0.3)',
-                        padding: '1rem',
-                        borderRadius: '16px',
-                        width: '100%',
-                        fontWeight: 'bold',
-                        fontSize: '1rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '0.5rem',
-                        cursor: 'pointer',
-                        transition: 'all 0.2s'
-                    }}
-                >
-                    <Calculator size={20} /> CALCULADORA DE 1RM
-                </button>
-            </div>
-
-            {/* Modal de 1RM */}
             {show1RMModal && (
-                <div style={modalOverlayStyle}>
-                    <div style={modalContentStyle}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '1rem' }}>
-                            <h2 style={{ margin: 0, fontSize: '1.25rem', color: 'white', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                <Calculator size={20} color="var(--primary)" /> Calculadora 1RM
-                            </h2>
-                            <button onClick={() => setShow1RMModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '0.25rem' }}>
-                                <X size={24} />
+                <div className="overlay" onClick={() => setShow1RMModal(false)}>
+                    <div className="sheet stack" style={{ '--gap': '1.25rem' }} role="dialog" aria-modal="true" aria-labelledby="rm-title" onClick={e => e.stopPropagation()}>
+                        <div className="row row--between">
+                            <h2 className="card-title" id="rm-title" style={{ fontSize: '1.25rem' }}>Calculadora de 1RM</h2>
+                            <button className="icon-btn" onClick={() => setShow1RMModal(false)} aria-label="Cerrar">
+                                <X size={22} />
                             </button>
                         </div>
-                        
-                        <div style={{ marginBottom: '1.5rem' }}>
-                            <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--primary)', fontWeight: 'bold', marginBottom: '0.5rem', textTransform: 'uppercase' }}>Cargar del Historial</label>
-                            <select 
-                                onChange={handleSelectHistoricalExercise} 
-                                defaultValue="" 
-                                style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', outline: 'none' }}
-                            >
-                                <option value="" disabled>Selecciona un ejercicio...</option>
-                                {userExercises.map(ex => (
-                                    <option key={ex.id} value={ex.id}>{ex.name}</option>
-                                ))}
-                            </select>
-                            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0.5rem 0 0 0' }}>Buscará automáticamente el peso máximo registrado que hayas levantado.</p>
+
+                        {userExercises.length > 0 && (
+                            <label className="field">
+                                <span className="field__label">Usar tu mejor marca en</span>
+                                <select className="input" onChange={handleSelectHistoricalExercise} defaultValue="">
+                                    <option value="" disabled>Elige un ejercicio</option>
+                                    {userExercises.map(ex => (
+                                        <option key={ex.id} value={ex.id}>{ex.name}</option>
+                                    ))}
+                                </select>
+                                <span className="faint" style={{ fontSize: '0.8125rem' }}>Rellena el peso más alto que tengas registrado y sus reps.</span>
+                            </label>
+                        )}
+
+                        <div className="row" style={{ '--gap': '0.75rem' }}>
+                            <label className="field grow">
+                                <span className="field__label">Peso</span>
+                                <input className="input input--lg" type="number" inputMode="decimal" value={rmWeight} onChange={(e) => setRmWeight(e.target.value)} placeholder="100" style={{ textAlign: 'center' }} autoFocus />
+                            </label>
+                            <label className="field grow">
+                                <span className="field__label">Repeticiones</span>
+                                <input className="input input--lg" type="number" inputMode="numeric" value={rmReps} onChange={(e) => setRmReps(e.target.value)} placeholder="5" style={{ textAlign: 'center' }} />
+                            </label>
                         </div>
 
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 'bold', marginBottom: '0.5rem' }}>PESO</label>
-                                <input 
-                                    type="number" 
-                                    value={rmWeight} 
-                                    onChange={(e) => setRmWeight(e.target.value)} 
-                                    placeholder="Ej. 100" 
-                                    style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', outline: 'none', textAlign: 'center', fontSize: '1.2rem', fontWeight: 'bold' }} 
-                                />
-                            </div>
-                            <div>
-                                <label style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 'bold', marginBottom: '0.5rem' }}>REPETICIONES</label>
-                                <input 
-                                    type="number" 
-                                    value={rmReps} 
-                                    onChange={(e) => setRmReps(e.target.value)} 
-                                    placeholder="Ej. 5" 
-                                    style={{ width: '100%', padding: '0.75rem', borderRadius: '12px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', color: 'white', outline: 'none', textAlign: 'center', fontSize: '1.2rem', fontWeight: 'bold' }} 
-                                />
-                            </div>
-                        </div>
-
-                        <div style={{ background: 'linear-gradient(to right, rgba(15, 23, 42, 0.4), rgba(34, 211, 238, 0.1), rgba(15, 23, 42, 0.4))', padding: '1.5rem', borderRadius: '16px', textAlign: 'center', border: '1px solid rgba(34, 211, 238, 0.3)', marginBottom: '1.5rem' }}>
-                            <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 'bold', textTransform: 'uppercase', marginBottom: '0.25rem', letterSpacing: '1px' }}>1 Repetición Máxima (Estimada)</div>
-                            <div style={{ fontSize: '3rem', fontWeight: '900', color: 'white', textShadow: '0 0 20px rgba(34, 211, 238, 0.4)' }}>
-                                {calculated1RM > 0 ? calculated1RM.toFixed(1) : '---'} <span style={{ fontSize: '1.25rem', color: 'var(--primary)', fontWeight: 'bold' }}>kg/lbs</span>
-                            </div>
+                        <div className="card card--inset" style={{ textAlign: 'center' }} aria-live="polite">
+                            <p className="stat__label">1RM estimado</p>
+                            <p className="stat__value" style={{ fontSize: '2.75rem' }}>{calculated1RM > 0 ? calculated1RM.toLocaleString('es-ES', { maximumFractionDigits: 1 }) : '—'}</p>
+                            <p className="stat__note">En la misma unidad que el peso. Fórmula de Epley.</p>
                         </div>
 
                         {calculated1RM > 0 && (
-                            <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '1rem' }}>
-                                <h4 style={{ margin: '0 0 1rem 0', color: 'white', fontSize: '0.9rem', textAlign: 'center' }}>Porcentajes de Entrenamiento</h4>
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem' }}>
+                            <div className="stack" style={{ '--gap': '0.5rem' }}>
+                                <p className="field__label" style={{ margin: 0 }}>Porcentajes de trabajo</p>
+                                <div className="pct-grid">
                                     {[90, 80, 75, 70].map(pct => (
-                                        <div key={pct} style={{ background: 'rgba(255,255,255,0.03)', padding: '0.5rem', borderRadius: '8px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.05)' }}>
-                                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 'bold' }}>{pct}%</div>
-                                            <div style={{ fontSize: '1rem', color: 'white', fontWeight: 'bold' }}>{(calculated1RM * (pct/100)).toFixed(1)}</div>
+                                        <div key={pct}>
+                                            <span className="muted">{pct}%</span>
+                                            <strong className="num">{(calculated1RM * (pct / 100)).toLocaleString('es-ES', { maximumFractionDigits: 1 })}</strong>
                                         </div>
                                     ))}
                                 </div>
@@ -809,52 +671,3 @@ export function AnalyticsView() {
         </div>
     );
 }
-
-const cardStyle = {
-    background: 'var(--bg-card)',
-    border: '1px solid rgba(255,255,255,0.05)',
-    borderRadius: '20px',
-    padding: '1.25rem',
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'center'
-};
-
-const sectionStyle = {
-    background: 'var(--bg-card)',
-    border: '1px solid rgba(255,255,255,0.05)',
-    borderRadius: '24px',
-    padding: '1.5rem',
-    boxShadow: '0 4px 15px rgba(0,0,0,0.2)'
-};
-
-const sectionTitleStyle = {
-    margin: '0',
-    color: 'white',
-    fontSize: '1.1rem',
-    fontWeight: '800'
-};
-
-const modalOverlayStyle = {
-    position: 'fixed',
-    top: 0, left: 0, right: 0, bottom: 0,
-    background: 'rgba(0,0,0,0.85)',
-    backdropFilter: 'blur(5px)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 10000,
-    padding: '1rem'
-};
-
-const modalContentStyle = {
-    background: 'var(--bg-app)',
-    border: '1px solid rgba(255,255,255,0.1)',
-    borderRadius: '24px',
-    padding: '1.5rem',
-    width: '100%',
-    maxWidth: '400px',
-    boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)',
-    maxHeight: '90vh',
-    overflowY: 'auto'
-};

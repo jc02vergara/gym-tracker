@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useStore } from '../hooks/useStore';
-import { ChevronRight, Plus, History, Trash2, Edit2, Eye, EyeOff, Play, Square, Clock } from 'lucide-react';
+import { ChevronRight, Plus, Trash2, Edit2, Eye, EyeOff, Play, Square, Check, Info } from 'lucide-react';
 import { Timer } from './Timer';
 import { ExercisePicker } from './ExercisePicker';
-import { LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { toast } from 'sonner';
 import { confirmAction } from '../utils/ui';
+import { chartColors, fmtNum } from '../utils/theme';
 
     const fmtElapsed = (sec) => {
         const h = Math.floor(sec / 3600);
@@ -128,333 +129,156 @@ export function WorkoutView({ preselectedRoutineId }) {
 
 
     if (!activeRoutine) {
+        const visibleRoutines = routines.filter(r => isEditingRoutines || r.is_active !== false);
+        const finishSession = async () => {
+            const mins = await endSession();
+            toast.success(`Sesión terminada: ${mins} min registrados.`);
+        };
         return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', paddingBottom: '2rem' }}>
-            {/* Active session global banner */}
+        <div className="stack" style={{ '--gap': '1.25rem', paddingBottom: '1rem' }}>
             {activeSession && (
-                <div style={{ background: 'linear-gradient(135deg, rgba(239,68,68,0.15) 0%, rgba(249,115,22,0.15) 100%)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: '16px', padding: '0.75rem 1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#f87171', animation: 'pulse 1.5s ease-in-out infinite', boxShadow: '0 0 8px #f87171' }} />
-                        <span style={{ color: '#f87171', fontWeight: '700', fontSize: '0.85rem' }}>Sesión en curso</span>
-                        <span style={{ color: 'white', fontWeight: '900', fontSize: '1rem', fontFamily: 'monospace' }}>{fmtElapsed(elapsed)}</span>
+                <div className="live-banner" role="status">
+                    <div className="row" style={{ '--gap': '0.625rem' }}>
+                        <span className="live-dot" aria-hidden="true" />
+                        <span className="muted">Sesión en curso</span>
+                        <span className="live-time">{fmtElapsed(elapsed)}</span>
                     </div>
-                    <button
-                        onClick={async () => { const mins = await endSession(); toast.success(`¡Sesión terminada! ${mins} min registrados.`); }}
-                        style={{ background: '#f87171', border: 'none', borderRadius: '10px', padding: '0.4rem 0.9rem', color: 'white', fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
-                    >
-                        <Square size={12} /> Terminar
+                    <button className="btn btn--sm btn--primary" onClick={finishSession}>
+                        <Square size={14} aria-hidden="true" /> Terminar
                     </button>
                 </div>
             )}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.5rem 0' }}>
+
+            <div className="page-head">
                 <div>
-                     <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '1px' }}>Bienvenido de vuelta</p>
-                     <h2 style={{ margin: 0, fontSize: '2.2rem', fontWeight: '900', background: 'linear-gradient(135deg, #ffffff 0%, #a5b4fc 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '-1px' }}>
-                         {user?.name || 'Vikingo'}!
-                     </h2>
+                    <p className="page-head__kicker">Hola, {user?.name || 'atleta'}</p>
+                    <h1 className="page-title">Tus rutinas</h1>
                 </div>
                 <button
-                    onClick={() => setIsEditingRoutines(!isEditingRoutines)}
-                    style={{
-                        background: isEditingRoutines ? 'var(--danger)' : 'rgba(255,255,255,0.05)',
-                        border: '1px solid',
-                        borderColor: isEditingRoutines ? 'var(--danger)' : 'rgba(255,255,255,0.1)',
-                        color: isEditingRoutines ? 'white' : 'var(--text-main)',
-                        padding: '0.6rem 1rem',
-                        borderRadius: '12px',
-                        fontSize: '0.85rem',
-                        fontWeight: '600',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.5rem',
-                        transition: 'all 0.2s',
-                        boxShadow: isEditingRoutines ? '0 4px 15px rgba(239, 68, 68, 0.3)' : '0 2px 8px rgba(0,0,0,0.2)',
-                        cursor: 'pointer'
-                    }}
+                    className={isEditingRoutines ? 'btn btn--primary' : 'btn'}
+                    onClick={() => { setIsEditingRoutines(!isEditingRoutines); setEditingRoutineId(null); }}
                 >
-                    {isEditingRoutines ? 'Hecho' : <><Edit2 size={16} /> Editar</>}
+                    {isEditingRoutines ? 'Hecho' : <><Edit2 size={16} aria-hidden="true" /> Editar</>}
                 </button>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '-0.5rem' }}>
-                <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: '700', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                     <span style={{ width: '4px', height: '18px', background: 'var(--primary)', borderRadius: '4px', display: 'inline-block', boxShadow: '0 0 10px var(--primary-glow)' }}></span>
-                     Tus Rutinas
-                </h3>
-                <span style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)', background: 'var(--bg-card)', padding: '4px 12px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.05)', boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.2)' }}>
-                    {routines.filter(r => r.is_active !== false).length} ACTIVAS
-                </span>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            {routines
-                .filter(r => isEditingRoutines || r.is_active !== false)
-                .map((routine, index) => {
+            {visibleRoutines.length === 0 ? (
+                <div className="card empty">
+                    <p className="empty__title">Todavía no tienes rutinas</p>
+                    <p style={{ margin: 0 }}>Pulsa Editar para crear la primera.</p>
+                </div>
+            ) : (
+            <div className="list">
+            {visibleRoutines.map((routine, index) => {
                 const isDoneThisWeek = checkRoutineCompletion(routine);
-                return (
-                    <div key={routine.id} style={{ position: 'relative' }}>
-                        {isEditingRoutines && editingRoutineId === routine.id ? (
-                            <div style={{
-                                display: 'flex',
-                                gap: '0.5rem',
-                                marginBottom: '1rem',
-                                padding: '1.5rem',
-                                background: 'var(--bg-card)',
-                                borderRadius: 'var(--radius-md)',
-                                border: 'var(--glass-border)'
-                            }}>
-                                <input
-                                    value={editingName}
-                                    onChange={(e) => setEditingName(e.target.value)}
-                                    style={{ flex: 1 }}
-                                    autoFocus
-                                />
-                                <button onClick={saveEditing} style={{ background: 'var(--success)', border: 'none', borderRadius: '4px', padding: '0 1rem', color: 'white' }}>OK</button>
+                const isOff = routine.is_active === false;
+                const exerciseCount = routine.exercises?.filter(e => e.is_active !== false).length || 0;
+                const isLive = activeSession?.routineId === routine.id;
+
+                if (isEditingRoutines && editingRoutineId === routine.id) {
+                    return (
+                        <form key={routine.id} className="list-item list-item--static" onSubmit={(e) => { e.preventDefault(); saveEditing(); }}>
+                            <label className="sr-only" htmlFor={`routine-name-${routine.id}`}>Nombre de la rutina</label>
+                            <input
+                                id={`routine-name-${routine.id}`}
+                                className="input grow"
+                                value={editingName}
+                                onChange={(e) => setEditingName(e.target.value)}
+                                autoFocus
+                            />
+                            <button type="submit" className="btn btn--primary">Guardar</button>
+                        </form>
+                    );
+                }
+
+                if (isEditingRoutines) {
+                    return (
+                        <div key={routine.id} className={`list-item list-item--static${isOff ? ' list-item--off' : ''}`}>
+                            <div className="grow">
+                                <p className="list-row__title">{routine.name}</p>
+                                <p className="list-row__meta">{isOff ? 'Oculta' : `${exerciseCount} ejercicios`}</p>
                             </div>
-                        ) : (
                             <button
-                                onClick={() => !isEditingRoutines && setActiveRoutineId(routine.id)}
-                                style={{
-                                    width: '100%',
-                                    textAlign: 'left',
-                                    padding: '1.5rem',
-                                    paddingRight: isEditingRoutines && editingRoutineId !== routine.id ? '9.5rem' : '1.5rem',
-                                    background: isDoneThisWeek ? 'linear-gradient(135deg, var(--bg-card) 0%, rgba(34, 197, 94, 0.05) 100%)' : 'var(--bg-card)',
-                                    border: '1px solid',
-                                    borderColor: isDoneThisWeek ? 'rgba(34, 197, 94, 0.4)' : 'rgba(255, 255, 255, 0.08)',
-                                    borderRadius: '20px',
-                                    color: 'var(--text-main)',
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    opacity: (routine.is_active === false) ? 0.4 : (isEditingRoutines ? 0.9 : 1),
-                                    filter: (routine.is_active === false) ? 'grayscale(100%)' : 'none',
-                                    cursor: isEditingRoutines ? 'default' : 'pointer',
-                                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                                    boxShadow: isDoneThisWeek ? '0 8px 25px -5px rgba(34, 197, 94, 0.15)' : '0 8px 20px -8px rgba(0, 0, 0, 0.5)',
-                                    transform: isEditingRoutines ? 'scale(0.98)' : 'scale(1)',
-                                    position: 'relative',
-                                    overflow: 'hidden'
-                                }}
+                                className="icon-btn"
+                                onClick={() => handleMoveRoutine(index, -1)}
+                                disabled={index === 0}
+                                aria-label={`Subir ${routine.name}`}
                             >
-                                <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '4px', background: isDoneThisWeek ? 'var(--success)' : 'var(--primary)', opacity: isDoneThisWeek ? 0.8 : 0.5 }}></div>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingLeft: '8px' }}>
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem' }}>
-                                        <span style={{ 
-                                            fontSize: '1.35rem', 
-                                            fontWeight: '800', 
-                                            letterSpacing: '-0.5px',
-                                            textDecoration: (routine.is_active === false) ? 'line-through' : 'none',
-                                            color: (routine.is_active === false) ? 'var(--text-muted)' : 'white',
-                                            textShadow: '0 2px 10px rgba(0,0,0,0.5)'
-                                        }}>
-                                            {routine.name}
-                                        </span>
-                                    </div>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        {/* Session button */}
-                                        {!isEditingRoutines && (
-                                            activeSession?.routineId === routine.id ? (
-                                                <button
-                                                    onClick={async (e) => { e.stopPropagation(); const mins = await endSession(); toast.success(`¡Sesión terminada! ${mins} min registrados.`); }}
-                                                    style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.4)', borderRadius: '12px', padding: '4px 10px', color: '#f87171', fontWeight: '800', fontSize: '0.75rem', cursor: 'pointer', whiteSpace: 'nowrap' }}
-                                                >
-                                                    <Square size={10} /> {fmtElapsed(elapsed)}
-                                                </button>
-                                            ) : (
-                                                !activeSession && (
-                                                    <button
-                                                        onClick={(e) => { e.stopPropagation(); startSession(routine.id); toast.success('¡Sesión iniciada!'); }}
-                                                        style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.3)', borderRadius: '12px', padding: '4px 10px', color: 'var(--success)', fontWeight: '800', fontSize: '0.75rem', cursor: 'pointer', whiteSpace: 'nowrap' }}
-                                                    >
-                                                        <Play size={10} /> Iniciar
-                                                    </button>
-                                                )
-                                            )
-                                        )}
-                                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px', background: 'rgba(0,0,0,0.2)', padding: '4px 10px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.03)' }}>
-                                            <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: 'var(--secondary)' }} />
-                                            <span style={{ fontWeight: '600' }}>{routine.exercises?.filter(e => e.is_active !== false).length || 0}</span> Ej.
-                                        </span>
-                                        {isDoneThisWeek && (
-                                            <span style={{ 
-                                                fontSize: '0.75rem', 
-                                                background: 'rgba(34, 197, 94, 0.1)', 
-                                                color: 'var(--success)', 
-                                                fontWeight: '700',
-                                                padding: '4px 10px', 
-                                                borderRadius: '20px',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '4px',
-                                                border: '1px solid rgba(34, 197, 94, 0.2)'
-                                            }}>
-                                                ✓ Completada
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                                {!isEditingRoutines && (
-                                    <div style={{ 
-                                        width: '44px', height: '44px', 
-                                        borderRadius: '14px', 
-                                        background: 'linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.01) 100%)', 
-                                        border: '1px solid rgba(255,255,255,0.08)',
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                        flexShrink: 0,
-                                        boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.05), 0 4px 10px rgba(0,0,0,0.2)',
-                                        transition: 'all 0.2s',
-                                        transform: 'translateX(-4px)'
-                                    }}>
-                                        <ChevronRight size={22} color={isDoneThisWeek ? 'var(--success)' : 'var(--primary)'} />
-                                    </div>
-                                )}
+                                <ChevronRight size={18} style={{ transform: 'rotate(-90deg)' }} />
+                            </button>
+                            <button
+                                className="icon-btn"
+                                onClick={() => handleMoveRoutine(index, 1)}
+                                disabled={index === routines.length - 1}
+                                aria-label={`Bajar ${routine.name}`}
+                            >
+                                <ChevronRight size={18} style={{ transform: 'rotate(90deg)' }} />
+                            </button>
+                            <button
+                                className="icon-btn"
+                                onClick={() => {
+                                    const newStatus = isOff;
+                                    updateRoutine(routine.id, { is_active: newStatus });
+                                    toast.success(newStatus ? 'Rutina visible' : 'Rutina oculta');
+                                }}
+                                aria-label={isOff ? `Mostrar ${routine.name}` : `Ocultar ${routine.name}`}
+                                title={isOff ? 'Mostrar' : 'Ocultar'}
+                            >
+                                {isOff ? <EyeOff size={18} /> : <Eye size={18} />}
+                            </button>
+                            <button className="icon-btn" onClick={() => startEditing(routine)} aria-label={`Renombrar ${routine.name}`} title="Renombrar">
+                                <Edit2 size={18} />
+                            </button>
+                        </div>
+                    );
+                }
+
+                return (
+                    <div key={routine.id} className="list-item">
+                        <button className="list-item__main" onClick={() => setActiveRoutineId(routine.id)}>
+                            <p className="list-row__title">{routine.name}</p>
+                            <p className="list-row__meta">
+                                {exerciseCount} ejercicios
+                                {isDoneThisWeek && <span style={{ color: 'var(--success)' }}> · Hecha esta semana</span>}
+                            </p>
+                        </button>
+                        {isLive ? (
+                            <button className="btn btn--sm btn--primary num" onClick={finishSession} aria-label="Terminar sesión">
+                                <Square size={12} aria-hidden="true" /> {fmtElapsed(elapsed)}
+                            </button>
+                        ) : !activeSession && (
+                            <button
+                                className="btn btn--sm"
+                                onClick={() => { startSession(routine.id); toast.success('Sesión iniciada'); }}
+                                aria-label={`Empezar sesión de ${routine.name}`}
+                            >
+                                <Play size={14} aria-hidden="true" /> Empezar
                             </button>
                         )}
-
-                        {isEditingRoutines && editingRoutineId !== routine.id && (
-                            <div style={{ 
-                                position: 'absolute', 
-                                right: '0.75rem', 
-                                top: '50%', 
-                                transform: 'translateY(-50%)', 
-                                display: 'flex', 
-                                gap: '0.35rem', 
-                                alignItems: 'center',
-                                background: 'rgba(15, 23, 42, 0.7)', 
-                                backdropFilter: 'blur(8px)', 
-                                borderRadius: '12px',
-                                padding: '6px',
-                                border: '1px solid rgba(255,255,255,0.1)',
-                                boxShadow: '0 8px 30px rgba(0,0,0,0.5)',
-                                zIndex: 10
-                            }}>
-                                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginRight: '0.25rem' }}>
-                                    <button
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleMoveRoutine(index, -1);
-                                        }}
-                                        disabled={index === 0}
-                                        style={{
-                                            background: 'rgba(255,255,255,0.05)',
-                                            border: 'none',
-                                            borderRadius: '2px',
-                                            cursor: index === 0 ? 'default' : 'pointer',
-                                            opacity: index === 0 ? 0.3 : 1,
-                                            padding: '4px', // increased padding slightly for touch
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                            height: '24px'
-                                        }}
-                                    >
-                                        <ChevronRight size={14} style={{ transform: 'rotate(-90deg)' }} color="var(--text-muted)" />
-                                    </button>
-                                    <button
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleMoveRoutine(index, 1);
-                                        }}
-                                        disabled={index === routines.length - 1}
-                                        style={{
-                                            background: 'rgba(255,255,255,0.05)',
-                                            border: 'none',
-                                            borderRadius: '2px',
-                                            cursor: index === routines.length - 1 ? 'default' : 'pointer',
-                                            opacity: index === routines.length - 1 ? 0.3 : 1,
-                                            padding: '4px',
-                                            display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                             height: '24px'
-                                        }}
-                                    >
-                                        <ChevronRight size={14} style={{ transform: 'rotate(90deg)' }} color="var(--text-muted)" />
-                                    </button>
-                                </div>
-
-                                <button
-                                    onClick={() => {
-                                        const newStatus = routine.is_active === false ? true : false;
-                                        updateRoutine(routine.id, { is_active: newStatus });
-                                        toast.success(newStatus ? 'Rutina habilitada' : 'Rutina deshabilitada');
-                                    }}
-                                    style={{
-                                        background: 'rgba(255, 255, 255, 0.1)',
-                                        color: 'var(--text-main)',
-                                        border: 'none',
-                                        borderRadius: '4px',
-                                        padding: '0.5rem',
-                                        cursor: 'pointer',
-                                        height: '36px',
-                                        width: '36px',
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center'
-                                    }}
-                                    title={routine.is_active === false ? "Habilitar" : "Deshabilitar"}
-                                >
-                                    {routine.is_active === false ? <EyeOff size={16} /> : <Eye size={16} />}
-                                </button>
-                                <button
-                                    onClick={() => startEditing(routine)}
-                                    style={{
-                                        background: 'rgba(34, 211, 238, 0.2)',
-                                        color: 'var(--primary)',
-                                        border: 'none',
-                                        borderRadius: '4px',
-                                        padding: '0.5rem',
-                                        cursor: 'pointer',
-                                        height: '36px',
-                                        width: '36px',
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center'
-                                    }}
-                                >
-                                    <Edit2 size={16} />
-                                </button>
-                            </div>
-                        )}
+                        <ChevronRight size={20} className="list-row__chevron" aria-hidden="true" />
                     </div>
                 );
             })}
-
             </div>
+            )}
 
             {isEditingRoutines && (
-                <form onSubmit={handleAddRoutine} style={{ 
-                    marginTop: '1.5rem', 
-                    display: 'flex', 
-                    gap: '0.5rem', 
-                    background: 'rgba(0,0,0,0.2)', 
-                    padding: '8px', 
-                    borderRadius: '16px', 
-                    border: '1px dashed rgba(255,255,255,0.15)',
-                    alignItems: 'center'
-                }}>
-                        <input
-                            type="text"
-                            value={newRoutineName}
-                            onChange={(e) => setNewRoutineName(e.target.value)}
-                            placeholder="Nombre de la nueva rutina..."
-                            style={{ flex: 1, border: 'none', background: 'transparent', padding: '0.5rem 1rem', fontSize: '1.05rem', color: 'white', outline: 'none', fontWeight: '500' }}
-                        />
-                        <button
-                            type="submit"
-                            style={{
-                                background: 'var(--primary)',
-                                color: 'var(--bg-app)',
-                                border: 'none',
-                                borderRadius: '12px',
-                                padding: '0.75rem 1.25rem',
-                                fontWeight: '800',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '8px',
-                                boxShadow: '0 4px 15px rgba(34, 211, 238, 0.3)',
-                                cursor: 'pointer',
-                                transition: 'all 0.2s'
-                            }}
-                        >
-                            <Plus size={20} />
-                        </button>
-                    </form>
-                )}
-            </div>
+                <form onSubmit={handleAddRoutine} className="row">
+                    <label className="sr-only" htmlFor="new-routine">Nombre de la nueva rutina</label>
+                    <input
+                        id="new-routine"
+                        className="input grow"
+                        type="text"
+                        value={newRoutineName}
+                        onChange={(e) => setNewRoutineName(e.target.value)}
+                        placeholder="Nueva rutina, p. ej. Pierna"
+                    />
+                    <button type="submit" className="btn btn--primary" disabled={!newRoutineName.trim()}>
+                        <Plus size={18} aria-hidden="true" /> Añadir
+                    </button>
+                </form>
+            )}
+        </div>
         );
     }
 
@@ -745,978 +569,508 @@ function WorkoutDetails({ routine, onBack, addLog, logs }) {
     };
 
     if (!activeExercise) {
+        const sortedExercises = (routine.exercises || [])
+            .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
+            .filter(e => isEditing || e.is_active !== false); // Default to true if undefined
         return (
-            <div>
-                {/* Active session global banner */}
+            <div className="stack" style={{ '--gap': '1.25rem' }}>
                 {activeSession && (
-                    <div style={{ background: 'linear-gradient(135deg, rgba(239,68,68,0.15) 0%, rgba(249,115,22,0.15) 100%)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: '16px', padding: '0.75rem 1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '1.5rem' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#f87171', animation: 'pulse 1.5s ease-in-out infinite', boxShadow: '0 0 8px #f87171' }} />
-                            <span style={{ color: '#f87171', fontWeight: '700', fontSize: '0.85rem' }}>Sesión en curso</span>
-                            <span style={{ color: 'white', fontWeight: '900', fontSize: '1rem', fontFamily: 'monospace' }}>{fmtElapsed(elapsed)}</span>
+                    <div className="live-banner" role="status">
+                        <div className="row" style={{ '--gap': '0.625rem' }}>
+                            <span className="live-dot" aria-hidden="true" />
+                            <span className="muted">Sesión en curso</span>
+                            <span className="live-time">{fmtElapsed(elapsed)}</span>
                         </div>
                         <button
-                            onClick={async () => { const mins = await endSession(); toast.success(`¡Sesión terminada! ${mins} min registrados.`); }}
-                            style={{ background: '#f87171', border: 'none', borderRadius: '10px', padding: '0.4rem 0.9rem', color: 'white', fontWeight: '800', fontSize: '0.8rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                            className="btn btn--sm btn--primary"
+                            onClick={async () => { const mins = await endSession(); toast.success(`Sesión terminada: ${mins} min registrados.`); }}
                         >
-                            <Square size={12} /> Terminar
+                            <Square size={14} aria-hidden="true" /> Terminar
                         </button>
                     </div>
                 )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', padding: '0.5rem 0' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <button 
-                            onClick={onBack}
-                            style={{ 
-                                background: 'rgba(255,255,255,0.05)', 
-                                border: '1px solid rgba(255,255,255,0.1)', 
-                                color: 'var(--text-main)', 
-                                cursor: 'pointer', 
-                                padding: '0.5rem', 
-                                borderRadius: '12px',
-                                display: 'flex', 
-                                alignItems: 'center',
-                                transition: 'all 0.2s',
-                                boxShadow: '0 4px 10px rgba(0,0,0,0.2)'
-                            }}
-                        >
-                            <ChevronRight size={20} style={{ transform: 'rotate(180deg)' }} />
-                        </button>
-                        <div>
-                            <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '2px' }}>Rutina</p>
-                            <h2 style={{ margin: 0, fontSize: '1.8rem', fontWeight: '900', background: 'linear-gradient(135deg, #ffffff 0%, var(--primary) 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '-0.5px', lineHeight: 1 }}>
-                                {routine.name}
-                            </h2>
-                        </div>
-                    </div>
-                    
-                    <button
-                        onClick={() => setIsEditing(!isEditing)}
-                        style={{
-                            background: isEditing ? 'var(--danger)' : 'rgba(255,255,255,0.05)',
-                            border: '1px solid',
-                            borderColor: isEditing ? 'var(--danger)' : 'rgba(255,255,255,0.1)',
-                            color: isEditing ? 'white' : 'var(--text-main)',
-                            padding: '0.6rem 1rem',
-                            borderRadius: '12px',
-                            fontSize: '0.85rem',
-                            fontWeight: '600',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.5rem',
-                            transition: 'all 0.2s',
-                            boxShadow: isEditing ? '0 4px 15px rgba(239, 68, 68, 0.3)' : '0 2px 8px rgba(0,0,0,0.2)',
-                            cursor: 'pointer'
-                        }}
-                    >
-                        {isEditing ? 'Hecho' : <><Edit2 size={16} /> Editar</>}
+
+                <div>
+                    <button className="btn btn--ghost btn--sm" onClick={onBack} style={{ marginLeft: '-0.75rem' }}>
+                        <ChevronRight size={18} style={{ transform: 'rotate(180deg)' }} aria-hidden="true" /> Rutinas
                     </button>
+                    <div className="page-head" style={{ marginTop: '0.25rem' }}>
+                        <h1 className="page-title">{routine.name}</h1>
+                        <button
+                            className={isEditing ? 'btn btn--primary' : 'btn'}
+                            onClick={() => { setIsEditing(!isEditing); setEditingExerciseId(null); }}
+                        >
+                            {isEditing ? 'Hecho' : <><Edit2 size={16} aria-hidden="true" /> Editar</>}
+                        </button>
+                    </div>
                 </div>
 
-                <div style={{ display: 'grid', gap: '1rem' }}>
-                    {routine.exercises
-                        ?.sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))
-                        .filter(e => isEditing || e.is_active !== false) // Default to true if undefined
-                        .map((exercise, index) => {
+                {sortedExercises.length === 0 && !isEditing ? (
+                    <div className="card empty">
+                        <p className="empty__title">Esta rutina no tiene ejercicios</p>
+                        <p style={{ margin: 0 }}>Pulsa Editar para añadirlos.</p>
+                    </div>
+                ) : sortedExercises.length > 0 && (
+                <div className="list">
+                    {sortedExercises.map((exercise, index) => {
                         const isDone = checkExerciseCompletion(exercise.id);
-                        return (
-                            <div key={exercise.id} style={{ position: 'relative' }}>
-                                 {isEditing && editingExerciseId === exercise.id ? (
-                                    <div style={{ display: 'flex', gap: '0.5rem', padding: '1rem', background: 'var(--bg-card)', borderRadius: 'var(--radius-md)', border: 'var(--glass-border)', alignItems: 'center' }}>
-                                        <div style={{display: 'flex', flexDirection: 'column', gap: '0.5rem', flex: 1}}>
-                                            <input 
-                                                value={newExerciseName}
-                                                onChange={(e) => setNewExerciseName(e.target.value)}
-                                                style={{ width: '100%', padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--glass-border)', background: 'rgba(255,255,255,0.05)', color: 'white' }}
-                                                placeholder="Nombre del ejercicio"
-                                                autoFocus
+                        const isOff = exercise.is_active === false;
+                        const target = `${exercise.target_sets || 4} × ${exercise.target_reps || '10-12'}`;
+
+                        if (isEditing && editingExerciseId === exercise.id) {
+                            return (
+                                <form
+                                    key={exercise.id}
+                                    className="stack"
+                                    style={{ '--gap': '0.75rem', padding: '1rem' }}
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        if (newExerciseName.trim()) {
+                                            updateExercise(exercise.id, { name: newExerciseName });
+                                        }
+                                        setEditingExerciseId(null);
+                                    }}
+                                >
+                                    <label className="field">
+                                        <span className="field__label">Nombre</span>
+                                        <input
+                                            className="input"
+                                            value={newExerciseName}
+                                            onChange={(e) => setNewExerciseName(e.target.value)}
+                                            autoFocus
+                                        />
+                                    </label>
+                                    <div className="row" style={{ alignItems: 'flex-end' }}>
+                                        <label className="field" style={{ width: '6rem' }}>
+                                            <span className="field__label">Series</span>
+                                            <input
+                                                className="input num"
+                                                type="number"
+                                                inputMode="numeric"
+                                                value={exercise.target_sets || ''}
+                                                onChange={(e) => updateExercise(exercise.id, { target_sets: e.target.value === '' ? '' : parseInt(e.target.value) })}
                                             />
-                                            <div style={{display: 'flex', gap: '0.5rem'}}>
-                                                <input 
-                                                    type="number"
-                                                    value={exercise.target_sets || ''}
-                                                    onChange={(e) => updateExercise(exercise.id, { target_sets: e.target.value === '' ? '' : parseInt(e.target.value) })}
-                                                    style={{ width: '60px', padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--glass-border)', background: 'rgba(255,255,255,0.05)', color: 'white' }}
-                                                    placeholder="Sets"
-                                                />
-                                                <input 
-                                                    type="text"
-                                                    value={exercise.target_reps || ''}
-                                                    onChange={(e) => updateExercise(exercise.id, { target_reps: e.target.value })}
-                                                    style={{ flex: 1, padding: '0.5rem', borderRadius: '4px', border: '1px solid var(--glass-border)', background: 'rgba(255,255,255,0.05)', color: 'white' }}
-                                                    placeholder="Reps (ej: 10-12)"
-                                                />
-                                            </div>
-                                        </div>
-                                        <button 
-                                            onClick={() => {
-                                                if (newExerciseName.trim()) {
-                                                    updateExercise(exercise.id, { name: newExerciseName });
-                                                }
-                                                setEditingExerciseId(null);
-                                            }}
-                                            style={{ background: 'var(--success)', border: 'none', borderRadius: '4px', padding: '0 1rem', color: 'white', height: '36px', display: 'flex', alignItems: 'center' }}
-                                        >
-                                            OK
-                                        </button>
+                                        </label>
+                                        <label className="field grow">
+                                            <span className="field__label">Repeticiones</span>
+                                            <input
+                                                className="input num"
+                                                type="text"
+                                                value={exercise.target_reps || ''}
+                                                onChange={(e) => updateExercise(exercise.id, { target_reps: e.target.value })}
+                                                placeholder="p. ej. 10-12"
+                                            />
+                                        </label>
+                                        <button type="submit" className="btn btn--primary" style={{ minHeight: '3rem' }}>Guardar</button>
                                     </div>
-                                 ) : (
-                                    <button
-                                        onClick={() => !isEditing && setActiveExerciseId(exercise.id)}
-                                        style={{
-                                            width: '100%',
-                                            textAlign: 'left',
-                                            padding: '1.5rem',
-                                            paddingRight: isEditing && editingExerciseId !== exercise.id ? '9.5rem' : '1.5rem',
-                                            background: isDone ? 'linear-gradient(135deg, var(--bg-card) 0%, rgba(34, 197, 94, 0.05) 100%)' : 'var(--bg-card)',
-                                            border: '1px solid',
-                                            borderColor: isDone ? 'rgba(34, 197, 94, 0.4)' : 'rgba(255, 255, 255, 0.08)',
-                                            borderRadius: '20px',
-                                            color: 'var(--text-main)',
-                                            display: 'flex',
-                                            justifyContent: 'space-between',
-                                            alignItems: 'center',
-                                            opacity: (exercise.is_active === false) ? 0.4 : (isEditing ? 0.9 : 1),
-                                            filter: (exercise.is_active === false) ? 'grayscale(100%)' : 'none',
-                                            boxShadow: isDone ? '0 8px 25px -5px rgba(34, 197, 94, 0.15)' : '0 8px 20px -8px rgba(0, 0, 0, 0.5)',
-                                            marginBottom: '0.85rem',
-                                            transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                                            transform: isEditing ? 'scale(0.98)' : 'scale(1)',
-                                            cursor: isEditing ? 'default' : 'pointer',
-                                            position: 'relative',
-                                            overflow: 'hidden'
-                                        }}
-                                    >
-                                        <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '4px', background: isDone ? 'var(--success)' : 'var(--secondary)', opacity: isDone ? 0.8 : 0.5 }}></div>
-                                        <div style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.75rem', paddingLeft: '8px'}}>
-                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                                <span style={{ 
-                                                    fontSize: '1.25rem', 
-                                                    fontWeight: '800', 
-                                                    letterSpacing: '-0.3px',
-                                                    textDecoration: (exercise.is_active === false) ? 'line-through' : 'none',
-                                                    color: (exercise.is_active === false) ? 'var(--text-muted)' : 'white',
-                                                    textShadow: '0 2px 8px rgba(0,0,0,0.4)'
-                                                }}>
-                                                    {exercise.name}
-                                                </span>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                                    <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px', background: 'rgba(0,0,0,0.2)', padding: '2px 10px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.03)' }}>
-                                                        <span style={{ fontWeight: '600', color: 'var(--primary)' }}>{exercise.target_sets || 4}</span>
-                                                        <span>sets ×</span>
-                                                        <span style={{ fontWeight: '600', color: 'var(--primary)' }}>{exercise.target_reps || '10-12'}</span>
-                                                        <span>reps</span>
-                                                    </span>
-                                                    {isDone && (
-                                                        <span style={{ 
-                                                            fontSize: '0.7rem', 
-                                                            background: 'rgba(34, 197, 94, 0.1)', 
-                                                            color: 'var(--success)', 
-                                                            fontWeight: '700',
-                                                            padding: '3px 8px', 
-                                                            borderRadius: '12px',
-                                                            display: 'flex', alignItems: 'center', gap: '4px',
-                                                            border: '1px solid rgba(34, 197, 94, 0.2)'
-                                                        }}>
-                                                            ✓ Listo
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </div>
-                                        {!isEditing && (
-                                            <div style={{ 
-                                                width: '40px', height: '40px', 
-                                                borderRadius: '12px', 
-                                                background: 'linear-gradient(135deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.01) 100%)', 
-                                                border: '1px solid rgba(255,255,255,0.08)',
-                                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                flexShrink: 0,
-                                                boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.05), 0 4px 10px rgba(0,0,0,0.2)',
-                                                transition: 'all 0.2s',
-                                                transform: 'translateX(-2px)'
-                                            }}>
-                                                <ChevronRight size={20} color={isDone ? 'var(--success)' : 'var(--secondary)'} />
-                                            </div>
-                                        )}
+                                </form>
+                            );
+                        }
+
+                        if (isEditing) {
+                            return (
+                                <div key={exercise.id} className={`list-item list-item--static${isOff ? ' list-item--off' : ''}`}>
+                                    <div className="grow">
+                                        <p className="list-row__title">{exercise.name}</p>
+                                        <p className="list-row__meta num">{isOff ? 'Oculto' : `${target} reps`}</p>
+                                    </div>
+                                    <button className="icon-btn" onClick={() => handleMoveExercise(index, -1)} disabled={index === 0} aria-label={`Subir ${exercise.name}`}>
+                                        <ChevronRight size={18} style={{ transform: 'rotate(-90deg)' }} />
                                     </button>
-                                 )}
-                                 
-                                {isEditing && editingExerciseId !== exercise.id && (
-                                    <div style={{ 
-                                        position: 'absolute', 
-                                        right: '0.75rem', 
-                                        top: '50%', 
-                                        transform: 'translateY(-50%)', 
-                                        display: 'flex', 
-                                        gap: '0.35rem', 
-                                        alignItems: 'center',
-                                        background: 'rgba(15, 23, 42, 0.7)',
-                                        backdropFilter: 'blur(8px)',
-                                        borderRadius: '12px',
-                                        padding: '6px',
-                                        border: '1px solid rgba(255,255,255,0.1)',
-                                        boxShadow: '0 8px 30px rgba(0,0,0,0.5)',
-                                        zIndex: 10
-                                    }}>
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginRight: '0.25rem' }}>
-                                            <button
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    handleMoveExercise(index, -1);
-                                                }}
-                                                disabled={index === 0}
-                                                style={{
-                                                    background: 'rgba(255,255,255,0.05)',
-                                                    border: 'none',
-                                                    borderRadius: '2px',
-                                                    cursor: index === 0 ? 'default' : 'pointer',
-                                                    opacity: index === 0 ? 0.3 : 1,
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                                                }}
-                                            >
-                                                <ChevronRight size={14} style={{ transform: 'rotate(-90deg)' }} color="var(--text-muted)" />
-                                            </button>
-                                            <button
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    handleMoveExercise(index, 1);
-                                                }}
-                                                disabled={index === (routine.exercises?.length || 0) - 1}
-                                                style={{
-                                                    background: 'rgba(255,255,255,0.05)',
-                                                    border: 'none',
-                                                    borderRadius: '2px',
-                                                    cursor: index === (routine.exercises?.length || 0) - 1 ? 'default' : 'pointer',
-                                                    opacity: index === (routine.exercises?.length || 0) - 1 ? 0.3 : 1,
-                                                    padding: '2px',
-                                                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                                                }}
-                                            >
-                                                <ChevronRight size={14} style={{ transform: 'rotate(90deg)' }} color="var(--text-muted)" />
-                                            </button>
-                                        </div>
-                                        <button
-                                            onClick={() => {
-                                                const newStatus = exercise.is_active === false ? true : false;
-                                                updateExercise(exercise.id, { is_active: newStatus });
-                                                toast.success(newStatus ? 'Ejercicio habilitado' : 'Ejercicio deshabilitado');
-                                            }}
-                                            style={{
-                                                background: 'rgba(255, 255, 255, 0.1)',
-                                                color: 'var(--text-main)',
-                                                border: 'none',
-                                                borderRadius: '4px',
-                                                padding: '0.5rem',
-                                                cursor: 'pointer',
-                                                display: 'flex', alignItems: 'center', justifyContent: 'center'
-                                            }}
-                                            title={exercise.is_active === false ? "Habilitar" : "Deshabilitar"}
-                                        >
-                                            {exercise.is_active === false ? <EyeOff size={16} /> : <Eye size={16} />}
-                                        </button>
-                                        <button
-                                            onClick={() => {
-                                                setEditingExerciseId(exercise.id);
-                                                setNewExerciseName(exercise.name);
-                                            }}
-                                            style={{
-                                                background: 'rgba(34, 211, 238, 0.2)',
-                                                color: 'var(--primary)',
-                                                border: 'none',
-                                                borderRadius: '4px',
-                                                padding: '0.5rem',
-                                                cursor: 'pointer'
-                                            }}
-                                        >
-                                            <Edit2 size={16} />
-                                        </button>
-                                    </div>
-                                )}
+                                    <button
+                                        className="icon-btn"
+                                        onClick={() => handleMoveExercise(index, 1)}
+                                        disabled={index === (routine.exercises?.length || 0) - 1}
+                                        aria-label={`Bajar ${exercise.name}`}
+                                    >
+                                        <ChevronRight size={18} style={{ transform: 'rotate(90deg)' }} />
+                                    </button>
+                                    <button
+                                        className="icon-btn"
+                                        onClick={() => {
+                                            const newStatus = isOff;
+                                            updateExercise(exercise.id, { is_active: newStatus });
+                                            toast.success(newStatus ? 'Ejercicio visible' : 'Ejercicio oculto');
+                                        }}
+                                        aria-label={isOff ? `Mostrar ${exercise.name}` : `Ocultar ${exercise.name}`}
+                                        title={isOff ? 'Mostrar' : 'Ocultar'}
+                                    >
+                                        {isOff ? <EyeOff size={18} /> : <Eye size={18} />}
+                                    </button>
+                                    <button
+                                        className="icon-btn"
+                                        onClick={() => { setEditingExerciseId(exercise.id); setNewExerciseName(exercise.name); }}
+                                        aria-label={`Editar ${exercise.name}`}
+                                        title="Editar"
+                                    >
+                                        <Edit2 size={18} />
+                                    </button>
+                                </div>
+                            );
+                        }
+
+                        return (
+                            <div key={exercise.id} className="list-item">
+                                <button className="list-item__main" onClick={() => setActiveExerciseId(exercise.id)}>
+                                    <p className="list-row__title">{exercise.name}</p>
+                                    <p className="list-row__meta num">
+                                        {target} reps
+                                        {isDone && <span style={{ color: 'var(--success)' }}> · Hecho esta semana</span>}
+                                    </p>
+                                </button>
+                                <ChevronRight size={20} className="list-row__chevron" aria-hidden="true" />
                             </div>
                         );
                     })}
-
-                    {isEditing && (
-                        <div style={{ marginTop: '1.5rem' }}>
-                            <ExercisePicker
-                                existingNames={(routine.exercises || []).map((e) => e.name)}
-                                onSelect={(name) => {
-                                    addExerciseToRoutine(routine.id, name);
-                                    toast.success('Ejercicio añadido');
-                                }}
-                            />
-                        </div>
-                    )}
                 </div>
+                )}
+
+                {isEditing && (
+                    <ExercisePicker
+                        existingNames={(routine.exercises || []).map((e) => e.name)}
+                        onSelect={(name) => {
+                            addExerciseToRoutine(routine.id, name);
+                            toast.success('Ejercicio añadido');
+                        }}
+                    />
+                )}
             </div>
         );
     }
 
+
+    const repOptions = parseRepsRange(activeExercise?.target_reps);
+    const metricColor = chartMetric === 'weight' ? chartColors.primary : chartColors.secondary;
+    const lastLog = exerciseLogs[0];
+    const unitLabelFor = (u) => (u === 'placas' ? 'placas' : u === 'lbs' ? 'lb' : 'kg');
+
     return (
-        <div style={{ paddingBottom: '80px', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', padding: '0.5rem 0', gap: '0.75rem' }}>
-                <button 
-                    onClick={handleBack}
-                    style={{ 
-                        background: 'rgba(255,255,255,0.05)', 
-                        border: '1px solid rgba(255,255,255,0.1)', 
-                        color: 'var(--text-main)', 
-                        cursor: 'pointer', 
-                        padding: '0.5rem', 
-                        borderRadius: '12px',
-                        display: 'flex', 
-                        alignItems: 'center',
-                        transition: 'all 0.2s',
-                        boxShadow: '0 4px 10px rgba(0,0,0,0.2)'
-                    }}
-                >
-                    <ChevronRight size={20} style={{ transform: 'rotate(180deg)' }} />
+        <div className="stack" style={{ '--gap': '1.25rem', paddingBottom: '2rem' }}>
+            <div>
+                <button className="btn btn--ghost btn--sm" onClick={handleBack} style={{ marginLeft: '-0.75rem' }}>
+                    <ChevronRight size={18} style={{ transform: 'rotate(180deg)' }} aria-hidden="true" /> {routine.name}
                 </button>
-                <div>
-                     <p style={{ margin: 0, fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '1px', marginBottom: '2px' }}>REGISTRO DE</p>
-                     <h2 style={{ margin: 0, fontSize: '1.6rem', fontWeight: '900', background: 'linear-gradient(135deg, #ffffff 0%, var(--secondary) 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '-0.5px', lineHeight: 1 }}>
-                         {activeExercise.name}
-                     </h2>
-                </div>
+                <h1 className="page-title" style={{ marginTop: '0.25rem' }}>{activeExercise.name}</h1>
+                <p className="page-sub num">
+                    Objetivo {activeExercise.target_sets || 4} × {activeExercise.target_reps || '10-12'} reps
+                    {lastLog && <> · Última vez {fmtNum(lastLog.weight)} {unitLabelFor(lastLog.unit || 'kg')} × {lastLog.reps}</>}
+                </p>
             </div>
 
-            <div style={{
-                background: 'var(--bg-card)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                borderRadius: '24px',
-                padding: '1.5rem',
-                boxShadow: '0 8px 30px rgba(0,0,0,0.3)',
-                position: 'relative',
-                overflow: 'hidden'
-            }}>
-                <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '4px', background: 'linear-gradient(90deg, var(--primary), var(--secondary))' }}></div>
-                <form onSubmit={handleLogSet} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: '1.25rem' }}>
-                    
-                    <div style={{gridColumn: '1 / -1', display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
-                        <span style={{ fontSize: '0.9rem', fontWeight: '700', color: 'white' }}>Nueva Serie</span>
-                        <div style={{display: 'flex', background: 'rgba(0,0,0,0.2)', borderRadius: '12px', padding: '4px', border: '1px solid rgba(255,255,255,0.05)'}}>
-                            <button
-                                type="button"
-                                onClick={() => setUnit('kg')}
-                                style={{
-                                    background: unit === 'kg' ? 'var(--primary)' : 'transparent',
-                                    color: unit === 'kg' ? 'var(--bg-app)' : 'var(--text-muted)',
-                                    border: 'none',
-                                    padding: '0.35rem 0.75rem',
-                                    borderRadius: '8px',
-                                    fontWeight: '800',
-                                    fontSize: '0.8rem',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s',
-                                    boxShadow: unit === 'kg' ? '0 2px 8px rgba(34, 211, 238, 0.4)' : 'none'
-                                }}
-                            >
-                                KG
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setUnit('lbs')}
-                                style={{
-                                    background: unit === 'lbs' ? 'var(--primary)' : 'transparent',
-                                    color: unit === 'lbs' ? 'var(--bg-app)' : 'var(--text-muted)',
-                                    border: 'none',
-                                    padding: '0.35rem 0.75rem',
-                                    borderRadius: '8px',
-                                    fontWeight: '800',
-                                    fontSize: '0.8rem',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s',
-                                    boxShadow: unit === 'lbs' ? '0 2px 8px rgba(34, 211, 238, 0.4)' : 'none'
-                                }}
-                            >
-                                LBS
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setUnit('placas')}
-                                style={{
-                                    background: unit === 'placas' ? 'var(--primary)' : 'transparent',
-                                    color: unit === 'placas' ? 'var(--bg-app)' : 'var(--text-muted)',
-                                    border: 'none',
-                                    padding: '0.35rem 0.75rem',
-                                    borderRadius: '8px',
-                                    fontWeight: '800',
-                                    fontSize: '0.8rem',
-                                    cursor: 'pointer',
-                                    transition: 'all 0.2s',
-                                    boxShadow: unit === 'placas' ? '0 2px 8px rgba(34, 211, 238, 0.4)' : 'none'
-                                }}
-                            >
-                                PLACAS
-                            </button>
-                        </div>
+            <form className="card stack" style={{ '--gap': '1rem' }} onSubmit={handleLogSet}>
+                <div className="row row--between row--wrap">
+                    <h2 className="card-title">{editingLogId ? 'Editar registro' : 'Nueva serie'}</h2>
+                    <div className="segmented" role="group" aria-label="Unidad de peso">
+                        {[['kg', 'kg'], ['lbs', 'lb'], ['placas', 'Placas']].map(([value, label]) => (
+                            <button key={value} type="button" aria-pressed={unit === value} onClick={() => setUnit(value)}>{label}</button>
+                        ))}
                     </div>
+                </div>
 
-                    <div className="grid-inputs" style={{gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem', alignItems: 'stretch' }}>
-                        <div style={{ background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                            <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                                {unit === 'placas' ? 'Nº Placas' : `Peso (${unit})`}
-                            </label>
+                <div className="log-fields">
+                    <label className="field">
+                        <span className="field__label">{unit === 'placas' ? 'Placas' : `Peso (${unitLabelFor(unit)})`}</span>
+                        <input
+                            className="input input--lg"
+                            type="number"
+                            inputMode="decimal"
+                            value={weight}
+                            onChange={(e) => setWeight(e.target.value)}
+                            placeholder={lastLog ? String(lastLog.weight) : '0'}
+                        />
+                    </label>
+                    <label className="field">
+                        <span className="field__label">Series</span>
+                        <input
+                            className="input input--lg"
+                            type="number"
+                            inputMode="numeric"
+                            value={sets}
+                            onChange={(e) => setSets(e.target.value)}
+                            placeholder="4"
+                        />
+                    </label>
+                    <div className="field">
+                        <label className="field__label" htmlFor="log-reps">Reps</label>
+                        {!isCustomReps ? (
+                            <select
+                                id="log-reps"
+                                className="input input--lg"
+                                value={reps}
+                                onChange={(e) => {
+                                    if (e.target.value === 'custom') {
+                                        setIsCustomReps(true);
+                                        setReps('');
+                                    } else {
+                                        setReps(e.target.value);
+                                    }
+                                }}
+                            >
+                                {repOptions.map(opt => (
+                                    <option key={opt} value={opt}>{opt}</option>
+                                ))}
+                                <option value="custom">Otro…</option>
+                            </select>
+                        ) : (
                             <input
-                                type="number"
-                                inputMode="decimal"
-                                value={weight}
-                                onChange={(e) => setWeight(e.target.value)}
-                                style={{ width: '100%', fontSize: '1.5rem', fontWeight: '800', background: 'transparent', border: 'none', color: 'white', textAlign: 'center', outline: 'none' }}
-                                placeholder="0"
-                            />
-                        </div>
-                        <div style={{ background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                            <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.5px', textAlign: 'center' }}>
-                                Sets
-                            </label>
-                            <input
+                                id="log-reps"
+                                className="input input--lg"
                                 type="number"
                                 inputMode="numeric"
-                                value={sets}
-                                onChange={(e) => setSets(e.target.value)}
-                                style={{ width: '100%', fontSize: '1.5rem', fontWeight: '800', background: 'transparent', border: 'none', color: 'white', textAlign: 'center', outline: 'none' }}
-                                placeholder="4"
+                                value={reps}
+                                onChange={(e) => setReps(e.target.value)}
+                                placeholder="0"
+                                autoFocus={repOptions.length > 0}
                             />
-                        </div>
-                        <div style={{ background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-                            <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-muted)', fontSize: '0.8rem', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.5px', textAlign: 'center' }}>
-                                Reps
-                            </label>
-                            {!isCustomReps ? (
-                                <select
-                                    value={reps}
-                                    onChange={(e) => {
-                                        if (e.target.value === 'custom') {
-                                            setIsCustomReps(true);
-                                            setReps('');
-                                        } else {
-                                            setReps(e.target.value);
-                                        }
-                                    }}
-                                    style={{ width: '100%', fontSize: '1.5rem', fontWeight: '800', background: 'transparent', border: 'none', color: 'white', textAlign: 'center', outline: 'none', appearance: 'none', cursor: 'pointer' }}
-                                >
-                                    {parseRepsRange(activeExercise?.target_reps).map(opt => (
-                                        <option key={opt} value={opt} style={{background: 'var(--bg-card)', color: 'white'}}>{opt}</option>
-                                    ))}
-                                    <option value="custom" style={{background: 'var(--bg-card)', color: 'var(--secondary)'}}>Otro...</option>
-                                </select>
-                             ) : (
-                                <div style={{position: 'relative', display: 'flex', alignItems: 'center'}}>
-                                    <input
-                                        type="number"
-                                        inputMode="numeric"
-                                        value={reps}
-                                        onChange={(e) => setReps(e.target.value)}
-                                        style={{ width: '100%', fontSize: '1.5rem', fontWeight: '800', background: 'transparent', border: 'none', color: 'white', textAlign: 'center', outline: 'none' }}
-                                        placeholder="0"
-                                        autoFocus
-                                    />
-                                    {parseRepsRange(activeExercise?.target_reps).length > 0 && (
-                                        <button 
-                                            type="button"
-                                            onClick={() => setIsCustomReps(false)}
-                                            style={{position: 'absolute', right: '-5px', background: 'none', border: 'none', color: 'var(--secondary)', fontSize: '0.7rem', fontWeight: 'bold', cursor: 'pointer'}}
-                                        >
-                                            LISTA
-                                        </button>
-                                    )}
-                                </div>
-                             )}
-                        </div>
-                    </div>
-                    
-                    <div style={{ gridColumn: '1 / -1' }}>
-                        <textarea
-                            value={notes}
-                            onChange={(e) => setNotes(e.target.value)}
-                            placeholder="Observaciones de la serie (Opcional)"
-                            rows="2"
-                            style={{
-                                width: '100%',
-                                background: 'rgba(255,255,255,0.03)',
-                                border: '1px solid rgba(255,255,255,0.05)',
-                                borderRadius: '12px',
-                                padding: '12px',
-                                color: 'white',
-                                fontSize: '0.9rem',
-                                outline: 'none',
-                                resize: 'none',
-                                fontFamily: 'inherit'
-                            }}
-                        />
-                    </div>
-                    <div style={{ gridColumn: '1 / -1', display: 'flex', gap: '0.5rem' }}>
-                        <button
-                            type="submit"
-                            disabled={showTimer}
-                            style={{
-                                flex: 1,
-                                background: showTimer ? 'rgba(255,255,255,0.05)' : 'linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%)',
-                                border: showTimer ? '1px dashed rgba(255,255,255,0.2)' : 'none',
-                                borderRadius: '16px',
-                                color: showTimer ? 'var(--text-muted)' : 'var(--bg-app)',
-                                fontWeight: '900',
-                                letterSpacing: '1px',
-                                padding: '1.1rem',
-                                fontSize: '1.1rem',
-                                boxShadow: showTimer ? 'none' : '0 8px 25px -5px rgba(34, 211, 238, 0.4)',
-                                cursor: showTimer ? 'not-allowed' : 'pointer',
-                                transition: 'all 0.3s',
-                                transform: showTimer ? 'scale(0.98)' : 'scale(1)'
-                            }}
-                        >
-                            {showTimer ? '⏱ DESCANSANDO...' : (editingLogId ? 'GUARDAR CAMBIOS' : 'REGISTRAR SERIE')}
-                        </button>
-                        {editingLogId && (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setEditingLogId(null);
-                                    setWeight('');
-                                    setReps('');
-                                    setNotes('');
-                                }}
-                                style={{
-                                    background: 'transparent',
-                                    border: '1px solid var(--text-muted)',
-                                    borderRadius: 'var(--radius-sm)',
-                                    color: 'var(--text-muted)',
-                                    padding: '0 1rem',
-                                    fontWeight: 'bold'
-                                }}
-                            >
-                                CANCELAR
-                            </button>
                         )}
                     </div>
-                </form>
-            </div>
+                </div>
+                {isCustomReps && repOptions.length > 0 && (
+                    <button type="button" className="btn btn--ghost btn--sm" style={{ alignSelf: 'flex-end', marginTop: '-0.5rem' }} onClick={() => setIsCustomReps(false)}>
+                        Elegir del rango {activeExercise.target_reps}
+                    </button>
+                )}
+
+                <label className="field">
+                    <span className="field__label">Notas (opcional)</span>
+                    <textarea
+                        className="input"
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        placeholder="Cómo te has sentido, técnica, molestias…"
+                        rows="2"
+                        style={{ minHeight: '3.5rem' }}
+                    />
+                </label>
+
+                <div className="row">
+                    <button type="submit" className="btn btn--primary btn--lg grow" disabled={showTimer || !weight || !reps}>
+                        {showTimer ? 'Descansando…' : (editingLogId ? 'Guardar cambios' : 'Registrar')}
+                    </button>
+                    {editingLogId && (
+                        <button
+                            type="button"
+                            className="btn btn--lg"
+                            onClick={() => {
+                                setEditingLogId(null);
+                                setWeight('');
+                                setReps('');
+                                setNotes('');
+                            }}
+                        >
+                            Cancelar
+                        </button>
+                    )}
+                </div>
+            </form>
 
             {showTimer && (
-                <Timer 
+                <Timer
                     initialSeconds={user?.rest_time || 180}
-                    onClose={() => setShowTimer(false)} 
-                    onComplete={() => setShowTimer(false)} 
+                    onClose={() => setShowTimer(false)}
+                    onComplete={() => setShowTimer(false)}
                     isLastSet={logs.find(l => l.id === activeLogIdForTimer)?.completedSets === (logs.find(l => l.id === activeLogIdForTimer)?.sets || 4)}
                 />
             )}
 
-            <div style={{ marginTop: '2rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                    <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', margin: 0 }}>
-                        <History size={18} /> Historial
-                    </h3>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                        <button
-                            onClick={() => toast('Peso: Intensidad (Carga máxima)\nVolumen: Trabajo Total (Peso x Reps x Series)', { duration: 4000 })}
-                            style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}
-                        >
-                            <span style={{border: '1px solid var(--text-muted)', borderRadius: '50%', width: '16px', height: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.7rem'}}>?</span>
-                             Info
-                        </button>
-                        <div style={{ display: 'flex', gap: '0.5rem', background: 'var(--bg-card)', padding: '2px', borderRadius: 'var(--radius-sm)', border: 'var(--glass-border)' }}>
-                            <button
-                                onClick={() => setChartMetric('weight')}
-                                style={{
-                                    background: chartMetric === 'weight' ? 'var(--primary)' : 'transparent',
-                                    color: chartMetric === 'weight' ? 'var(--bg-app)' : 'var(--text-muted)',
-                                    border: 'none',
-                                    padding: '0.25rem 0.5rem',
-                                    borderRadius: 'var(--radius-sm)',
-                                    fontSize: '0.7rem',
-                                    cursor: 'pointer',
-                                    fontWeight: 'bold'
-                                }}
-                            >
-                                Peso
-                            </button>
-                            <button
-                                onClick={() => setChartMetric('volume')}
-                                style={{
-                                    background: chartMetric === 'volume' ? 'var(--secondary)' : 'transparent',
-                                    color: chartMetric === 'volume' ? 'white' : 'var(--text-muted)',
-                                    border: 'none',
-                                    padding: '0.25rem 0.5rem',
-                                    borderRadius: 'var(--radius-sm)',
-                                    fontSize: '0.7rem',
-                                    cursor: 'pointer',
-                                    fontWeight: 'bold'
-                                }}
-                            >
-                                Volumen
-                            </button>
-                        </div>
+            <div className="section-head">
+                <h2 className="section-title">Historial</h2>
+                <div className="row" style={{ '--gap': '0.25rem' }}>
+                    <button
+                        className="icon-btn"
+                        onClick={() => toast('Peso: la carga de cada registro. Volumen: peso × reps × series hechas.', { duration: 5000 })}
+                        aria-label="Qué significan peso y volumen"
+                        title="Qué significan peso y volumen"
+                    >
+                        <Info size={18} />
+                    </button>
+                    <div className="segmented" role="group" aria-label="Métrica del gráfico">
+                        <button type="button" aria-pressed={chartMetric === 'weight'} onClick={() => setChartMetric('weight')}>Peso</button>
+                        <button type="button" aria-pressed={chartMetric === 'volume'} onClick={() => setChartMetric('volume')}>Volumen</button>
                     </div>
                 </div>
+            </div>
 
-                {chartData.length > 1 && (
-                    <div style={{ height: '240px', marginBottom: '1.5rem', background: 'var(--bg-card)', padding: '1rem', borderRadius: 'var(--radius-md)', border: 'var(--glass-border)' }}>
+            {chartData.length > 1 && (
+                <div className="card" style={{ padding: '1rem 0.5rem 0.5rem' }}>
+                    <div className="chart-box">
                         <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                            <AreaChart data={chartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
                                 <defs>
                                     <linearGradient id="colorMetric" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor={chartMetric === 'weight' ? 'var(--primary)' : 'var(--secondary)'} stopOpacity={0.3}/>
-                                    <stop offset="95%" stopColor={chartMetric === 'weight' ? 'var(--primary)' : 'var(--secondary)'} stopOpacity={0}/>
+                                        <stop offset="0%" stopColor={metricColor} stopOpacity={0.22}/>
+                                        <stop offset="100%" stopColor={metricColor} stopOpacity={0}/>
                                     </linearGradient>
                                 </defs>
-                                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-                                <XAxis 
-                                    dataKey="date" 
-                                    stroke="var(--text-muted)" 
-                                    fontSize={11} 
-                                    tickLine={false}
-                                    axisLine={false}
-                                    dy={10}
-                                />
-                                <YAxis 
-                                    stroke="var(--text-muted)" 
-                                    fontSize={11} 
-                                    domain={['auto', 'auto']} 
-                                    tickLine={false}
-                                    axisLine={false}
-                                    dx={-10}
-                                    tickFormatter={(val) => Math.round(val)}
-                                />
+                                <CartesianGrid stroke={chartColors.grid} vertical={false} />
+                                <XAxis dataKey="date" stroke={chartColors.axis} fontSize={12} tickLine={false} axisLine={false} dy={8} minTickGap={16} />
+                                <YAxis stroke={chartColors.axis} fontSize={12} domain={['auto', 'auto']} tickLine={false} axisLine={false} width={44} tickFormatter={(val) => Math.round(val)} />
                                 <Tooltip
-                                    cursor={{ stroke: 'rgba(255,255,255,0.1)', strokeWidth: 2, strokeDasharray: '4 4' }}
-                                    content={({ active, payload, label }) => {
+                                    cursor={{ stroke: chartColors.axis, strokeWidth: 1 }}
+                                    content={({ active, payload }) => {
                                         if (active && payload && payload.length) {
                                             const data = payload[0].payload;
-                                            // Determine unit label for tooltip
-                                            let unitLabel = 'kg';
-                                            if (data.unit === 'placas') unitLabel = 'Placas';
-                                            else if (data.unit === 'lbs') unitLabel = 'lbs';
-
+                                            const unitLabel = unitLabelFor(data.unit);
                                             return (
-                                                <div style={{ 
-                                                    backgroundColor: 'rgba(15, 23, 42, 0.95)', 
-                                                    padding: '0.75rem', 
-                                                    border: '1px solid var(--glass-border)', 
-                                                    borderRadius: '8px',
-                                                    boxShadow: '0 4px 15px rgba(0,0,0,0.5)',
-                                                    backdropFilter: 'blur(4px)'
-                                                }}>
-                                                    <p style={{ color: 'var(--text-muted)', fontSize: '0.75rem', marginBottom: '0.5rem', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{data.fullDate}</p>
-                                                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                                                        <span style={{ fontSize: '1.25rem', color: chartMetric === 'weight' ? 'var(--primary)' : 'var(--secondary)', fontWeight: 'bold' }}>
-                                                            {chartMetric === 'weight' ? data.weight : data.volume}
-                                                        </span>
-                                                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                                                            {chartMetric === 'weight' ? unitLabel : (data.unit === 'placas' ? 'Placas' : data.unit)}
-                                                        </span>
-                                                    </div>
-                                                    <div style={{ alignItems: 'center', gap: '0.5rem', background: 'rgba(255,255,255,0.05)', padding: '4px 8px', borderRadius: '4px', display: 'inline-flex' }}>
-                                                        <span style={{ color: 'var(--text-main)', fontSize: '0.85rem', fontWeight: '500' }}>{data.sets} Sets</span>
-                                                        <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>×</span>
-                                                        <span style={{ color: 'var(--text-main)', fontSize: '0.85rem', fontWeight: '500' }}>{data.reps} Reps</span>
-                                                    </div>
+                                                <div className="chart-tip">
+                                                    <p className="chart-tip__label">{data.fullDate}</p>
+                                                    <p className="chart-tip__value">
+                                                        {chartMetric === 'weight' ? `${fmtNum(data.weight)} ${unitLabel}` : `${fmtNum(data.volume, 0)} ${unitLabel} de volumen`}
+                                                    </p>
+                                                    <p className="chart-tip__label num" style={{ margin: '0.25rem 0 0' }}>{data.sets} × {data.reps} reps</p>
                                                 </div>
                                             );
                                         }
                                         return null;
                                     }}
                                 />
-                                <Area 
-                                    type="monotone" 
-                                    dataKey={chartMetric} 
-                                    stroke={chartMetric === 'weight' ? 'var(--primary)' : 'var(--secondary)'} 
-                                    strokeWidth={3} 
-                                    fillOpacity={1} 
+                                <Area
+                                    type="monotone"
+                                    dataKey={chartMetric}
+                                    stroke={metricColor}
+                                    strokeWidth={2}
+                                    fillOpacity={1}
                                     fill="url(#colorMetric)"
-                                    dot={{ r: 4, fill: 'var(--bg-card)', stroke: chartMetric === 'weight' ? 'var(--primary)' : 'var(--secondary)', strokeWidth: 2 }} 
-                                    activeDot={{ r: 6, fill: chartMetric === 'weight' ? 'var(--primary)' : 'var(--secondary)', stroke: 'white', strokeWidth: 2 }} 
+                                    dot={{ r: 3, fill: chartColors.surface, stroke: metricColor, strokeWidth: 2 }}
+                                    activeDot={{ r: 5, fill: metricColor, stroke: chartColors.surface, strokeWidth: 2 }}
                                 />
                             </AreaChart>
                         </ResponsiveContainer>
                     </div>
-                )}
-                <div style={{ display: 'grid', gap: '1rem' }}>
-                    {exerciseLogs.length === 0 ? (
-                        <p style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>Sin registros aún</p>
-                    ) : (
-                        visibleLogs.map((log, index) => {
-                            const completed = log.completedSets || 0;
-                            const target = log.sets || 4;
-                            const isLatest = index === 0;
-                            
-                            // Convert to kg if lbs, and keep original lbs for display
-                            let displayWeight = log.weight;
-                            let displayUnit = log.unit || 'kg';
-                            let originalLbs = null;
+                </div>
+            )}
 
-                            if (displayUnit === 'lbs') {
-                                originalLbs = displayWeight;
-                                displayWeight = Math.round(displayWeight / 2.20462 * 100) / 100;
-                                displayUnit = 'kg';
+            {exerciseLogs.length === 0 ? (
+                <div className="card empty">
+                    <p className="empty__title">Sin registros todavía</p>
+                    <p style={{ margin: 0 }}>Tu primera serie aparecerá aquí.</p>
+                </div>
+            ) : (
+                <div className="stack" style={{ '--gap': '0.75rem' }}>
+                    {visibleLogs.map((log, index) => {
+                        const completed = log.completedSets || 0;
+                        const target = log.sets || 4;
+                        const isLatest = index === 0;
+
+                        // Convert to kg if lbs, and keep original lbs for display
+                        let displayWeight = log.weight;
+                        let displayUnit = log.unit || 'kg';
+                        let originalLbs = null;
+
+                        if (displayUnit === 'lbs') {
+                            originalLbs = displayWeight;
+                            displayWeight = Math.round(displayWeight / 2.20462 * 100) / 100;
+                            displayUnit = 'kg';
+                        }
+
+                        const logVolume = (displayWeight || 0) * (log.reps || 0) * (completed > 0 ? completed : target);
+                        const logUnitLabel = unitLabelFor(displayUnit);
+
+                        // Comparison Logic (updated for unit safety, convert previous log to CURRENT log's unit)
+                        const prevLog = exerciseLogs[index + 1];
+                        let weightDiff = null;
+                        let volumeDiff = null;
+
+                        if (prevLog) {
+                            const prevUnit = prevLog.unit || 'kg';
+                            const prevDisplayWeight = getNormalizedWeight(prevLog.weight, prevUnit, displayUnit);
+                            const isMixedPlacas = (displayUnit === 'placas' && prevUnit !== 'placas') || (displayUnit !== 'placas' && prevUnit === 'placas');
+
+                            if (!isMixedPlacas) {
+                                const prevVolume = prevDisplayWeight * (prevLog.reps || 0) * (prevLog.completedSets || prevLog.sets || 1);
+                                weightDiff = Math.round((displayWeight - prevDisplayWeight) * 100) / 100;
+                                volumeDiff = logVolume - prevVolume;
                             }
+                        }
 
-                            const logVolume = (displayWeight || 0) * (log.reps || 0) * (completed > 0 ? completed : target);
+                        const logDate = new Date(log.created_at || log.date);
 
-                            // Helper for unit label
-                            const logUnitLabel = displayUnit === 'placas' ? 'Placas' : displayUnit;
-
-                            // Comparison Logic (updated for unit safety, convert previous log to CURRENT log's unit)
-                            const prevLog = exerciseLogs[index + 1];
-                            let weightDiff = null;
-                            let volumeDiff = null;
-
-                            if (prevLog) {
-                                const prevUnit = prevLog.unit || 'kg';
-                                // Calculate normalized previous weight in current log's unit
-                                const prevDisplayWeight = getNormalizedWeight(prevLog.weight, prevUnit, displayUnit);
-                                
-                                const isMixedPlacas = (displayUnit === 'placas' && prevUnit !== 'placas') || (displayUnit !== 'placas' && prevUnit === 'placas');
-                                
-                                if (!isMixedPlacas) {
-                                    const prevVolume = prevDisplayWeight * (prevLog.reps || 0) * (prevLog.completedSets || prevLog.sets || 1);
-                                    weightDiff = Math.round((displayWeight - prevDisplayWeight) * 100) / 100;
-                                    volumeDiff = logVolume - prevVolume;
-                                }
-                            }
-
-                            return (
-                                <div key={log.id} style={{
-                                    padding: '1.5rem',
-                                    background: isLatest ? 'linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(34, 211, 238, 0.05) 100%)' : 'var(--bg-card)',
-                                    borderRadius: '24px',
-                                    border: '1px solid',
-                                    borderColor: isLatest ? 'rgba(34, 211, 238, 0.2)' : 'rgba(255,255,255,0.05)',
-                                    position: 'relative',
-                                    overflow: 'hidden',
-                                    boxShadow: isLatest ? '0 8px 30px rgba(0,0,0,0.4)' : '0 4px 15px rgba(0,0,0,0.2)'
-                                }}>
-                                    {/* Edit/Delete Actions - Absolute Top Right */}
-                                    <div style={{ position: 'absolute', top: '1.2rem', right: '1.2rem', display: 'flex', gap: '0.5rem', zIndex: 10 }}>
-                                        <button
-                                            onClick={() => handleEditLog(log)}
-                                            style={{ background: 'rgba(34, 211, 238, 0.15)', color: 'var(--primary)', border: 'none', borderRadius: '10px', padding: '8px', cursor: 'pointer', display: 'flex', transition: 'all 0.2s', boxShadow: '0 2px 5px rgba(0,0,0,0.2)' }}
-                                        >
-                                            <Edit2 size={16} />
+                        return (
+                            <article key={log.id} className="card stack" style={{ '--gap': '0.75rem', borderColor: isLatest ? 'var(--line-strong)' : undefined }}>
+                                <div className="row row--between">
+                                    <p className="muted num" style={{ margin: 0, fontSize: '0.875rem' }}>
+                                        <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>
+                                            {logDate.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}
+                                        </span>
+                                        {' · '}{logDate.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+                                    </p>
+                                    <div className="row" style={{ '--gap': '0', marginRight: '-0.5rem', marginTop: '-0.5rem' }}>
+                                        <button className="icon-btn" onClick={() => handleEditLog(log)} aria-label="Editar registro" title="Editar">
+                                            <Edit2 size={17} />
                                         </button>
-                                        <button
-                                            onClick={() => handleDeleteLog(log.id)}
-                                            style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#f87171', border: 'none', borderRadius: '10px', padding: '8px', cursor: 'pointer', display: 'flex', transition: 'all 0.2s', boxShadow: '0 2px 5px rgba(0,0,0,0.2)' }}
-                                        >
-                                            <Trash2 size={16} />
+                                        <button className="icon-btn icon-btn--danger" onClick={() => handleDeleteLog(log.id)} aria-label="Eliminar registro" title="Eliminar">
+                                            <Trash2 size={17} />
                                         </button>
                                     </div>
+                                </div>
 
-                                    {/* Date Header */}
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-                                        <span style={{ 
-                                            background: isLatest ? 'var(--primary)' : 'rgba(255,255,255,0.08)', 
-                                            color: isLatest ? 'var(--bg-app)' : 'var(--text-muted)',
-                                            fontSize: '0.75rem', fontWeight: '800', padding: '4px 12px', borderRadius: '8px', letterSpacing: '0.5px', textTransform: 'uppercase' 
-                                        }}>
-                                            {new Date(log.created_at || log.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}
+                                <div className="row row--wrap" style={{ alignItems: 'baseline', '--gap': '0.5rem 0.875rem' }}>
+                                    <p className="big-metric">
+                                        {fmtNum(displayWeight)}<small>{logUnitLabel}</small>
+                                        <span className="times">×</span>
+                                        {log.reps}<small>reps</small>
+                                    </p>
+                                    {weightDiff !== null && Math.abs(weightDiff) > 0 && (
+                                        <span
+                                            className={`num ${weightDiff > 0 ? 'delta-up' : 'delta-down'}`}
+                                            style={{ fontSize: '0.9375rem', fontWeight: 600 }}
+                                            title="Diferencia de peso con el registro anterior"
+                                        >
+                                            {weightDiff > 0 ? '+' : '−'}{fmtNum(Math.abs(weightDiff))} {logUnitLabel}
                                         </span>
-                                        {/* Time */}
-                                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: '600' }}>
-                                            {new Date(log.created_at || log.date).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
-                                        </span>
-                                    </div>
-
-                                    {/* Main Metrics */}
-                                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-                                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
-                                            <span style={{ fontSize: '2.5rem', fontWeight: '900', color: 'white', lineHeight: 1, letterSpacing: '-1px' }}>
-                                                {displayWeight}
-                                            </span>
-                                            <span style={{ fontSize: '1rem', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase' }}>
-                                                {logUnitLabel}
-                                            </span>
-                                        </div>
-                                        <span style={{ fontSize: '1.5rem', color: 'rgba(255,255,255,0.2)', fontWeight: '300', alignSelf: 'center' }}>×</span>
-                                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
-                                            <span style={{ fontSize: '2.5rem', fontWeight: '900', color: 'white', lineHeight: 1, letterSpacing: '-1px' }}>
-                                                {log.reps}
-                                            </span>
-                                            <span style={{ fontSize: '1rem', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase' }}>
-                                                Reps
-                                            </span>
-                                        </div>
-                                        
-                                        {/* Original Unit Badge (LBS) */}
-                                        {originalLbs !== null && (
-                                            <span style={{ 
-                                                fontSize: '0.8rem', 
-                                                color: 'var(--text-muted)', 
-                                                background: 'rgba(255, 255, 255, 0.05)', 
-                                                padding: '4px 10px', 
-                                                borderRadius: '8px',
-                                                border: '1px solid rgba(255,255,255,0.08)',
-                                                fontWeight: '600',
-                                                alignSelf: 'center'
-                                            }} title="Valor original en libras">
-                                                (Orig: {originalLbs} lbs)
-                                            </span>
-                                        )}
-                                        
-                                        {/* Improvement Badges Inline */}
-                                        {weightDiff !== null && Math.abs(weightDiff) > 0 && (
-                                            <span 
-                                                title={`Diferencia de peso con la sesión anterior (${weightDiff > 0 ? '+' : ''}${Number(weightDiff.toFixed(2))} ${logUnitLabel})`}
-                                                style={{ 
-                                                marginLeft: 'auto',
-                                                fontSize: '0.85rem', 
-                                                color: weightDiff > 0 ? 'var(--success)' : '#f87171',
-                                                fontWeight: '800',
-                                                background: weightDiff > 0 ? 'rgba(34, 197, 94, 0.15)' : 'rgba(248, 113, 113, 0.15)',
-                                                padding: '4px 10px',
-                                                borderRadius: '8px',
-                                                cursor: 'help',
-                                                border: `1px solid ${weightDiff > 0 ? 'rgba(34, 197, 94, 0.3)' : 'rgba(248, 113, 113, 0.3)'}`,
-                                                alignSelf: 'center'
-                                            }}>
-                                                {weightDiff > 0 ? '▲' : '▼'}{Number(Math.abs(weightDiff).toFixed(2))}
-                                            </span>
-                                        )}
-                                    </div>
-
-                                    {/* Secondary Metrics & Progress */}
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
-                                        <div>
-                                            <div style={{ fontSize: '0.8rem', color: 'var(--secondary)', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                Vol: {Math.round(logVolume)}
-                                                {volumeDiff !== null && Math.abs(volumeDiff) > 0 && (
-                                                    <span style={{ 
-                                                        fontSize: '0.7rem', 
-                                                        color: volumeDiff > 0 ? 'var(--success)' : '#f87171'
-                                                    }}>
-                                                        ({volumeDiff > 0 ? '+' : ''}{Math.round(volumeDiff)})
-                                                    </span>
-                                                )}
-                                            </div>
-                                            {(log.difficulty || log.feeling) && (
-                                                <div style={{ display: 'flex', gap: '0.5rem', marginTop: '6px' }}>
-                                                    {log.difficulty && (
-                                                        <span style={{ fontSize: '0.7rem', padding: '3px 8px', background: 'rgba(255,255,255,0.05)', borderRadius: '6px', color: 'var(--text-muted)', textTransform: 'capitalize', border: '1px solid rgba(255,255,255,0.05)' }}>
-                                                            {log.difficulty}
-                                                        </span>
-                                                    )}
-                                                    {log.feeling && (
-                                                        <span style={{ fontSize: '0.7rem', padding: '3px 8px', background: 'rgba(255,255,255,0.05)', borderRadius: '6px', color: 'var(--text-muted)', textTransform: 'capitalize', border: '1px solid rgba(255,255,255,0.05)' }}>
-                                                            {log.feeling}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        {/* Completion Status / Sets Progress */}
-                                        {isLatest ? (
-                                            /* Latest record: interactive checkboxes */
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                <span style={{ fontSize: '0.8rem', color: 'var(--text-main)', fontWeight: '700', marginRight: '4px', letterSpacing: '0.5px' }}>
-                                                    {completed}/{target} <span style={{color: 'var(--text-muted)', fontWeight: '500'}}>series</span>
-                                                </span>
-                                                <div style={{ display: 'flex', gap: '6px', padding: '6px', background: 'rgba(0,0,0,0.2)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)' }}>
-                                                    {Array.from({ length: log.sets || 4 }).map((_, i) => {
-                                                        const isCompleted = i < (log.completedSets || 0);
-                                                        return (
-                                                            <button
-                                                                key={i}
-                                                                onClick={() => handleProgressUpdate(log.id, i + 1)}
-                                                                style={{
-                                                                    width: '32px', 
-                                                                    height: '32px', 
-                                                                    borderRadius: '8px',
-                                                                    background: isCompleted ? 'linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%)' : 'rgba(255,255,255,0.03)',
-                                                                    border: isCompleted ? 'none' : '1px solid rgba(255,255,255,0.1)', 
-                                                                    cursor: 'pointer',
-                                                                    transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                                                                    display: 'flex',
-                                                                    alignItems: 'center',
-                                                                    justifyContent: 'center',
-                                                                    boxShadow: isCompleted ? '0 2px 10px rgba(34, 211, 238, 0.3)' : 'none',
-                                                                    transform: isCompleted ? 'scale(1.05)' : 'scale(1)'
-                                                                }}
-                                                            >
-                                                                {isCompleted && <span style={{fontSize: '14px', color: 'var(--bg-app)', fontWeight: '900'}}>✓</span>}
-                                                            </button>
-                                                        );
-                                                    })}
-                                                </div>
-                                            </div>
-                                        ) : (
-                                            /* Older records: informational text only */
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                <span style={{
-                                                    fontSize: '0.85rem',
-                                                    color: completed >= target ? 'var(--success)' : 'var(--text-muted)',
-                                                    fontWeight: '700',
-                                                    background: completed >= target ? 'rgba(34, 197, 94, 0.1)' : 'rgba(255,255,255,0.05)',
-                                                    padding: '4px 12px',
-                                                    borderRadius: '8px',
-                                                    border: `1px solid ${completed >= target ? 'rgba(34, 197, 94, 0.2)' : 'rgba(255,255,255,0.05)'}`
-                                                }}>
-                                                    {completed >= target ? '✓ ' : ''}{completed}/{target} series
-                                                </span>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {completed >= target && (
-                                        <div style={{ 
-                                            position: 'absolute', 
-                                            bottom: '-15px', 
-                                            right: '-15px', 
-                                            width: '60px', 
-                                            height: '60px', 
-                                            background: 'linear-gradient(135deg, transparent 50%, rgba(34, 197, 94, 0.2) 50%)',
-                                            display: 'flex',
-                                            alignItems: 'flex-end',
-                                            justifyContent: 'flex-end',
-                                            padding: '8px',
-                                            pointerEvents: 'none'
-                                        }}>
-                                           <span style={{ color: 'var(--success)', fontSize: '0.8rem', fontWeight: 'bold' }}>✓</span>
-                                        </div>
-                                    )}
-
-                                    {/* Observation Notes */}
-                                    {log.notes && (
-                                        <div style={{ 
-                                            marginTop: '1rem', 
-                                            padding: '0.75rem', 
-                                            background: 'rgba(255,255,255,0.02)', 
-                                            borderRadius: '12px',
-                                            borderLeft: '2px solid var(--primary)',
-                                            fontSize: '0.85rem',
-                                            color: 'var(--text-muted)'
-                                        }}>
-                                            <span style={{ fontWeight: 'bold', marginRight: '0.5rem', opacity: 0.7 }}>Obs:</span>
-                                            {log.notes}
-                                        </div>
                                     )}
                                 </div>
-                            );
-                        })
-                    )}
+
+                                <p className="muted num" style={{ margin: 0, fontSize: '0.875rem' }}>
+                                    Volumen {fmtNum(logVolume, 0)}
+                                    {volumeDiff !== null && Math.abs(volumeDiff) > 0 && (
+                                        <span className={volumeDiff > 0 ? 'delta-up' : 'delta-down'}> ({volumeDiff > 0 ? '+' : '−'}{fmtNum(Math.abs(volumeDiff), 0)})</span>
+                                    )}
+                                    {originalLbs !== null && <> · Registrado como {fmtNum(originalLbs)} lb</>}
+                                    {log.difficulty && <> · {log.difficulty}</>}
+                                    {log.feeling && <> · {log.feeling}</>}
+                                </p>
+
+                                {isLatest ? (
+                                    <div className="stack" style={{ '--gap': '0.5rem' }}>
+                                        <p className="field__label num" style={{ margin: 0 }}>
+                                            Series hechas: <span style={{ color: 'var(--text-main)' }}>{completed} de {target}</span>
+                                        </p>
+                                        <div className="set-boxes" role="group" aria-label="Marca las series que has terminado">
+                                            {Array.from({ length: target }).map((_, i) => {
+                                                const isCompleted = i < completed;
+                                                return (
+                                                    <button
+                                                        key={i}
+                                                        type="button"
+                                                        className="set-box"
+                                                        aria-pressed={isCompleted}
+                                                        aria-label={`Serie ${i + 1}`}
+                                                        onClick={() => handleProgressUpdate(log.id, i + 1)}
+                                                    >
+                                                        {isCompleted ? <Check size={18} strokeWidth={2.5} aria-hidden="true" /> : i + 1}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <p className="num" style={{ margin: 0, fontSize: '0.875rem', color: completed >= target ? 'var(--success)' : 'var(--text-muted)' }}>
+                                        {completed} de {target} series{completed >= target ? ' · completo' : ''}
+                                    </p>
+                                )}
+
+                                {log.notes && <p className="note">{log.notes}</p>}
+                            </article>
+                        );
+                    })}
                     {exerciseLogs.length > logsVisible && (
-                        <button
-                            onClick={() => setLogsVisible(v => v + 5)}
-                            style={{
-                                width: '100%',
-                                padding: '0.75rem',
-                                background: 'transparent',
-                                border: '1px dashed rgba(255,255,255,0.15)',
-                                borderRadius: 'var(--radius-md)',
-                                color: 'var(--primary)',
-                                cursor: 'pointer',
-                                fontSize: '0.9rem',
-                                fontWeight: '600',
-                                letterSpacing: '0.3px',
-                                transition: 'all 0.2s'
-                            }}
-                        >
-                            ↓ Mostrar más ({exerciseLogs.length - logsVisible} restantes)
+                        <button className="btn btn--ghost btn--block" onClick={() => setLogsVisible(v => v + 5)}>
+                            Mostrar más ({exerciseLogs.length - logsVisible})
                         </button>
                     )}
                 </div>
-            </div>
+            )}
         </div>
     );
 }
