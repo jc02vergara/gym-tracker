@@ -31,7 +31,7 @@ export function ProfileView() {
         try {
             await updateUser(profileData);
             toast.success('Perfil actualizado correctamente');
-        } catch (error) {
+        } catch {
             toast.error('Error al actualizar el perfil');
         }
     };

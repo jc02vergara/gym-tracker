@@ -24,6 +24,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run lint
       - run: npm run build
       # SPA fallback: GitHub Pages sirve 404.html en rutas desconocidas
       - run: cp dist/index.html dist/404.html
