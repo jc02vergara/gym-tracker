@@ -97,6 +97,7 @@
   color: var(--text-faint);
   font-size: 0.75rem;
   font-weight: 500;
+  text-decoration: none;
 }
 
 .app-nav__item:hover {

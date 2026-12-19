@@ -5,6 +5,22 @@ const StoreContext = createContext(null);
 
 const SYNC_QUEUE_KEY = "gym_sync_queue";
 
+// Todo lo que la app guarda en localStorage para la sesión de un usuario
+const LOCAL_KEYS = ["gym-user", "gym-routines", "gym-logs", "gym-measurements", "gym-sessions", "gym-active-session", SYNC_QUEUE_KEY];
+
+// Supabase devuelve como máximo 1000 filas por consulta: pedir por páginas hasta agotar.
+// El orden por id desempata para que las páginas no se solapen ni salten filas.
+const PAGE_SIZE = 1000;
+async function fetchAll(buildQuery) {
+    const rows = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, error } = await buildQuery().order('id').range(from, from + PAGE_SIZE - 1);
+        if (error) throw error;
+        rows.push(...data);
+        if (data.length < PAGE_SIZE) return rows;
+    }
+}
+
 export function StoreProvider({ children }) {
     /* Auth State */
     const [user, setUser] = useState(() => {
@@ -127,11 +143,13 @@ export function StoreProvider({ children }) {
         if (!navigator.onLine) return; // Rely on local data if offline
 
         try {
-            const { data: userData } = await supabase.from('users').select('*').eq('id', userId).single();
-            const { data: routinesData } = await supabase.from('routines').select('*, exercises(*)').eq('user_id', userId);
-            const { data: logsData } = await supabase.from('logs').select('*').eq('user_id', userId);
-            const { data: measureData } = await supabase.from('measurements').select('*').eq('user_id', userId);
-            const { data: sessionsData } = await supabase.from('workout_sessions').select('*').eq('user_id', userId).order('started_at', { ascending: false });
+            const [{ data: userData }, routinesData, logsData, measureData, sessionsData] = await Promise.all([
+                supabase.from('users').select('*').eq('id', userId).single(),
+                fetchAll(() => supabase.from('routines').select('*, exercises(*)').eq('user_id', userId)),
+                fetchAll(() => supabase.from('logs').select('*').eq('user_id', userId).order('created_at', { ascending: false })),
+                fetchAll(() => supabase.from('measurements').select('*').eq('user_id', userId)),
+                fetchAll(() => supabase.from('workout_sessions').select('*').eq('user_id', userId).order('started_at', { ascending: false })),
+            ]);
 
             if (userData && !isLoggedOutRef.current) {
                 const prefs = userData.measurement_prefs || ["Pecho", "Glúteos", "Brazos", "Piernas"];
@@ -234,17 +252,26 @@ export function StoreProvider({ children }) {
         await linkAuthUser(data.user);
     };
 
-    const logout = () => {
+    const pendingSyncCount = () => JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || "[]").length;
+
+    const logout = async () => {
+        // Subir lo pendiente antes de cerrar la sesión (después RLS ya no lo aceptaría)
+        if (pendingSyncCount() > 0) await processSyncQueue();
+        const pending = pendingSyncCount();
+        if (pending > 0 && !window.confirm(`Hay ${pending} cambio(s) sin sincronizar que se perderán. ¿Cerrar sesión igualmente?`)) {
+            return;
+        }
+
         supabase.auth.signOut();
         isLoggedOutRef.current = true;
-        localStorage.removeItem("gym-user");
-        localStorage.removeItem("gym-routines");
-        localStorage.removeItem("gym-logs");
-        localStorage.removeItem("gym-measurements");
+        // Borrar todo para que el siguiente usuario del dispositivo no vea ni suba datos ajenos
+        LOCAL_KEYS.forEach(key => localStorage.removeItem(key));
         setUser(null);
         setRoutines([]);
         setLogs([]);
         setMeasurements([]);
+        setSessions([]);
+        setActiveSession(null);
         // Reset after state settles
         setTimeout(() => { isLoggedOutRef.current = false; }, 500);
     };
