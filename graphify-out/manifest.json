@@ -36,15 +36,15 @@
     "semantic_hash": ""
   },
   "src/components/ProfileView.jsx": {
-    "mtime": 1797657524.1614149,
-    "seen": 1797657959.5583968,
-    "ast_hash": "12bacf6c36b0fdce177662ffa02b289f",
+    "mtime": 1797822705.9983585,
+    "seen": 1797822832.1084032,
+    "ast_hash": "a3fc62637f14fba83d1c8ed11d61f7f9",
     "semantic_hash": ""
   },
   "src/components/ProgressView.jsx": {
-    "mtime": 1797657524.1630647,
-    "seen": 1797657959.5583968,
-    "ast_hash": "8af15a52d5253879db0f255dc4011b6b",
+    "mtime": 1797822629.7735515,
+    "seen": 1797822832.1084032,
+    "ast_hash": "fa0b2dde7dc2669080a860f9645c1a71",
     "semantic_hash": ""
   },
   "src/components/Timer.jsx": {
@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "src/context/StoreContext.jsx": {
-    "mtime": 1797657524.1668847,
-    "seen": 1797657959.5583968,
-    "ast_hash": "fb93f996fee25710a446c07c61b59df3",
+    "mtime": 1797822612.689911,
+    "seen": 1797822832.1112688,
+    "ast_hash": "f045400dbfe49169ec1792ce066245a8",
     "semantic_hash": ""
   },
   "src/hooks/useStore.js": {
@@ -279,6 +279,12 @@
     "mtime": 1797689723.2487938,
     "seen": 1797690032.9940343,
     "ast_hash": "af86e743623f4fbb91ee12e63944de82",
+    "semantic_hash": ""
+  },
+  "src/components/profile/ProfileSummary.jsx": {
+    "mtime": 1797822705.757931,
+    "seen": 1797822832.1102188,
+    "ast_hash": "550ce77722608506ec595f04e8ba904f",
     "semantic_hash": ""
   },
   "package-lock.json": {

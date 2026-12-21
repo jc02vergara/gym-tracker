@@ -4,6 +4,19 @@ import { FileText, Download } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { toast } from 'sonner';
+import { ProfileSummary } from './profile/ProfileSummary';
+
+// Valores del formulario a partir del usuario guardado
+const profileFromUser = (user) => ({
+    name: user?.name || '',
+    age: user?.age ?? '',
+    height: user?.height ?? '',
+    weight: user?.weight ?? '',
+    start_date: user?.start_date || new Date().toISOString().split('T')[0],
+    goal: user?.goal || 'hipertrofia',
+    observations: user?.observations || '',
+    rest_time: user?.rest_time ?? 180,
+});
 
 export function ProfileView() {
     const { user, updateUser, logs, routines, measurements } = useStore();
@@ -11,28 +24,35 @@ export function ProfileView() {
     const [reportTimeframe, setReportTimeframe] = useState('todo'); // 'todo', 'dia', 'semana', 'mes', 'año'
     const [pdfUrl, setPdfUrl] = useState(null);
     
-    // Default values from user or empty
-    const [profileData, setProfileData] = useState({
-        age: user?.age || '',
-        height: user?.height || '',
-        weight: user?.weight || '',
-        start_date: user?.start_date || new Date().toISOString().split('T')[0],
-        goal: user?.goal || 'hipertrofia',
-        observations: user?.observations || '',
-        rest_time: user?.rest_time || 180,
-    });
+    // Cambios sin guardar. Mientras sea null, el formulario sigue al usuario guardado,
+    // así se rellena aunque los datos lleguen del servidor después de abrir la página.
+    const [draft, setDraft] = useState(null);
+    const [isSaving, setIsSaving] = useState(false);
+    const profileData = draft ?? profileFromUser(user);
 
     const handleProfileChange = (e) => {
-        setProfileData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+        const { name, value } = e.target;
+        setDraft(prev => ({ ...(prev ?? profileFromUser(user)), [name]: value }));
     };
 
     const saveProfile = async (e) => {
         e.preventDefault();
+        if (!draft) return;
+        setIsSaving(true);
         try {
-            await updateUser(profileData);
-            toast.success('Perfil actualizado correctamente');
+            // Un número vacío se guarda como null: la base de datos rechaza ''
+            const toSave = { ...draft };
+            for (const key of ['age', 'height', 'weight', 'rest_time']) {
+                if (toSave[key] === '') toSave[key] = null;
+            }
+            const result = await updateUser(toSave);
+            setDraft(null);
+            if (result === 'queued') toast.success('Guardado en el móvil. Se sincronizará cuando haya conexión.');
+            else toast.success('Perfil actualizado');
         } catch {
-            toast.error('Error al actualizar el perfil');
+            toast.error('No se pudo guardar el perfil. Revisa los datos e inténtalo de nuevo.');
+        } finally {
+            setIsSaving(false);
         }
     };
 
@@ -68,7 +88,7 @@ export function ProfileView() {
             
             doc.setFontSize(10);
             doc.setTextColor(40, 40, 40);
-            doc.text(`Nombre: ${user?.name || 'Usuario'}`, 14, yPos);
+            doc.text(`Nombre: ${profileData.name || 'Usuario'}`, 14, yPos);
             doc.text(`Edad: ${profileData.age || 'No especificada'}`, 100, yPos);
             yPos += 6;
             doc.text(`Estatura: ${profileData.height ? profileData.height + ' cm' : 'No especificada'}`, 14, yPos);
@@ -88,10 +108,8 @@ export function ProfileView() {
             if (reportTimeframe === 'dia') {
                 startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
             } else if (reportTimeframe === 'semana') {
-                startDate = new Date(now);
-                const day = startDate.getDay() || 7; 
-                if (day !== 1) startDate.setHours(-24 * (day - 1)); 
-                else startDate.setHours(0,0,0,0);
+                const day = now.getDay() || 7; // lunes = 1 … domingo = 7
+                startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (day - 1));
             } else if (reportTimeframe === 'mes') {
                 startDate = new Date(now.getFullYear(), now.getMonth(), 1);
             } else if (reportTimeframe === 'año') {
@@ -320,11 +338,18 @@ export function ProfileView() {
                 </div>
             </div>
 
+            <ProfileSummary user={user} logs={logs} measurements={measurements} routines={routines} />
+
             <form onSubmit={saveProfile} className="card stack" style={{ '--gap': '1rem' }}>
                 <div>
                     <h2 className="card-title">Punto de partida</h2>
                     <p className="card-sub">Sale en el informe PDF para dar contexto a tu progreso.</p>
                 </div>
+
+                <label className="field">
+                    <span className="field__label">Nombre</span>
+                    <input className="input" type="text" name="name" autoComplete="name" value={profileData.name} onChange={handleProfileChange} placeholder="Tu nombre" />
+                </label>
 
                 <div className="profile-grid">
                     <label className="field">
@@ -367,7 +392,9 @@ export function ProfileView() {
                     <textarea className="input" name="observations" value={profileData.observations} onChange={handleProfileChange} placeholder="Principiante, molestia en el hombro derecho…" />
                 </label>
 
-                <button type="submit" className="btn btn--block">Guardar perfil</button>
+                <button type="submit" className="btn btn--block" disabled={!draft || isSaving}>
+                    {isSaving ? 'Guardando…' : draft ? 'Guardar cambios' : 'Sin cambios'}
+                </button>
             </form>
 
             <section className="card stack" style={{ '--gap': '1rem' }} aria-labelledby="report-title">
