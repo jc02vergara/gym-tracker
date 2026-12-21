@@ -289,25 +289,46 @@ export function StoreProvider({ children }) {
         setTimeout(() => { isLoggedOutRef.current = false; }, 500);
     };
 
+    // Devuelve 'saved' o 'queued' (sin conexión, se sincroniza después).
+    // Lanza si el servidor rechaza el cambio, y entonces deshace el cambio local.
     const updateUser = async (updates) => {
         if (!user) return;
-        
-        // Don't update id or username directly through this for now
+
         const safeUpdates = { ...updates };
         delete safeUpdates.id;
         delete safeUpdates.username;
         delete safeUpdates.email;
         delete safeUpdates.password_hash;
-        delete safeUpdates.name;
-        
-        setUser(prev => ({ ...prev, ...safeUpdates }));
-        
-        try {
-            const { error } = await supabase.from('users').update(safeUpdates).eq('id', user.id);
-            if (error) throw error;
-        } catch {
-            addToQueue({ table: 'users', type: 'UPDATE', id: user.id, data: safeUpdates });
+
+        // En la app es `name`; en la tabla es `username`
+        const dbUpdates = { ...safeUpdates };
+        if ('name' in dbUpdates) {
+            const name = String(dbUpdates.name || '').trim();
+            delete dbUpdates.name;
+            delete safeUpdates.name;
+            if (name) {
+                dbUpdates.username = name;
+                safeUpdates.name = name;
+            }
         }
+
+        const previous = user;
+        setUser(prev => ({ ...prev, ...safeUpdates }));
+
+        let result;
+        try {
+            result = await supabase.from('users').update(dbUpdates).eq('id', user.id);
+        } catch (err) {
+            result = { error: err, status: 0 };
+        }
+        if (!result.error) return 'saved';
+
+        if (isTransientError(result.status)) {
+            addToQueue({ table: 'users', type: 'UPDATE', id: user.id, data: dbUpdates });
+            return 'queued';
+        }
+        setUser(previous);
+        throw result.error;
     };
 
     const addRoutine = async (name) => {

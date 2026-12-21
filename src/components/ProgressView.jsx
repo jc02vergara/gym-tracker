@@ -4,6 +4,7 @@ import { useStore } from '../hooks/useStore';
 import { Trash2, Edit2, Settings, Plus, X } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { confirmAction } from '../utils/ui';
+import { toast } from 'sonner';
 import { chartColors, seriesColors, fmtNum } from '../utils/theme';
 
 const EMPTY_FORM = { weight: '', data: {} };
@@ -86,14 +87,14 @@ export function ProgressView({ tab }) {
     const handleAddPref = () => {
         if (!newPref.trim() || prefs.includes(newPref.trim())) return;
         const updated = [...prefs, newPref.trim()];
-        updateUser({ measurement_prefs: updated });
+        updateUser({ measurement_prefs: updated }).catch(() => toast.error('No se pudo guardar la medida'));
         setNewPref('');
     };
 
     const handleRemovePref = (prefToRemove) => {
         confirmAction(`¿Dejar de dar seguimiento a ${prefToRemove}? Los datos históricos se conservarán.`, () => {
             const updated = prefs.filter(p => p !== prefToRemove);
-            updateUser({ measurement_prefs: updated });
+            updateUser({ measurement_prefs: updated }).catch(() => toast.error('No se pudo quitar la medida'));
         });
     };
 
