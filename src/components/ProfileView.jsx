@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useStore } from '../hooks/useStore';
-import { User, FileText, Target, Activity, Calendar as CalendarIcon, Download, Info } from 'lucide-react';
+import { FileText, Download } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { toast } from 'sonner';
@@ -31,7 +31,7 @@ export function ProfileView() {
         try {
             await updateUser(profileData);
             toast.success('Perfil actualizado correctamente');
-        } catch (error) {
+        } catch {
             toast.error('Error al actualizar el perfil');
         }
     };
@@ -53,7 +53,7 @@ export function ProfileView() {
             
             // Título
             doc.setFontSize(22);
-            doc.setTextColor(34, 211, 238); // Cyan
+            doc.setTextColor(214, 77, 33); // Accent
             doc.text('REPORTE DE PROGRESO - GYM TRACKER', pageWidth / 2, 20, { align: 'center' });
             
             let yPos = 35;
@@ -61,7 +61,7 @@ export function ProfileView() {
             // 1. Datos personales y contexto
             doc.setFontSize(14);
             doc.setTextColor(255, 255, 255);
-            doc.setFillColor(15, 23, 42);
+            doc.setFillColor(29, 28, 25);
             doc.rect(14, yPos - 6, pageWidth - 28, 8, 'F');
             doc.text('1. Datos Personales y Contexto', 16, yPos);
             yPos += 10;
@@ -105,7 +105,7 @@ export function ProfileView() {
             const recentMeasurements = [...filteredMeasurements].sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0, 10);
             
             doc.setFontSize(14);
-            doc.setFillColor(15, 23, 42);
+            doc.setFillColor(29, 28, 25);
             doc.rect(14, yPos - 6, pageWidth - 28, 8, 'F');
             doc.setTextColor(255, 255, 255);
             doc.text('2. Indicadores Físicos (Historial de Progreso)', 16, yPos);
@@ -135,7 +135,7 @@ export function ProfileView() {
                     head: measHead,
                     body: measBody,
                     theme: 'grid',
-                    headStyles: { fillColor: [34, 211, 238], textColor: 255, fontSize: 8 },
+                    headStyles: { fillColor: [214, 77, 33], textColor: 255, fontSize: 8 },
                     styles: { fontSize: 7, cellPadding: 2 }
                 });
                 yPos = doc.lastAutoTable.finalY + 15;
@@ -149,7 +149,7 @@ export function ProfileView() {
 
             // 4. Registro de Entrenamiento (Últimos entrenamientos)
             doc.setFontSize(14);
-            doc.setFillColor(15, 23, 42);
+            doc.setFillColor(29, 28, 25);
             doc.rect(14, yPos - 6, pageWidth - 28, 8, 'F');
             doc.setTextColor(255, 255, 255);
             doc.text(`3. Registro de Entrenamiento (${reportTimeframe.toUpperCase()})`, 16, yPos);
@@ -199,7 +199,7 @@ export function ProfileView() {
                     if (yPos > 250) { doc.addPage(); yPos = 20; }
                     
                     doc.setFontSize(12);
-                    doc.setTextColor(34, 211, 238);
+                    doc.setTextColor(214, 77, 33);
                     doc.text(weekLabel, 14, yPos);
                     yPos += 8;
 
@@ -208,7 +208,7 @@ export function ProfileView() {
                         
                         doc.setFontSize(10);
                         doc.setTextColor(255, 255, 255);
-                        doc.setFillColor(30, 41, 59);
+                        doc.setFillColor(46, 44, 40);
                         doc.rect(14, yPos - 5, pageWidth - 28, 7, 'F');
                         doc.text(`Rutina: ${routineName}`, 16, yPos);
                         yPos += 4;
@@ -218,7 +218,7 @@ export function ProfileView() {
                             head: [['Fecha', 'Ejercicio', 'SeriesxReps', 'Peso']],
                             body: logsBody,
                             theme: 'grid',
-                            headStyles: { fillColor: [50, 60, 80], textColor: 255 },
+                            headStyles: { fillColor: [74, 71, 64], textColor: 255 },
                             styles: { fontSize: 8 }
                         });
                         yPos = doc.lastAutoTable.finalY + 10;
@@ -237,7 +237,7 @@ export function ProfileView() {
             // 5. Análisis y Rendimiento
             if (yPos > 240) { doc.addPage(); yPos = 20; }
             doc.setFontSize(14);
-            doc.setFillColor(15, 23, 42);
+            doc.setFillColor(29, 28, 25);
             doc.rect(14, yPos - 6, pageWidth - 28, 8, 'F');
             doc.setTextColor(255, 255, 255);
             doc.text('4. Análisis y Observaciones', 16, yPos);
@@ -312,175 +312,92 @@ export function ProfileView() {
     };
 
     return (
-        <div style={{ paddingBottom: '80px', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '0.5rem' }}>
-                <div style={{ padding: '0.75rem', background: 'rgba(34, 211, 238, 0.1)', borderRadius: '16px', color: 'var(--primary)' }}>
-                    <User size={28} />
-                </div>
+        <div className="stack" style={{ '--gap': '1.25rem', paddingBottom: '2rem' }}>
+            <div className="page-head">
                 <div>
-                    <h2 style={{ margin: 0, fontSize: '1.8rem', fontWeight: '900', color: 'white' }}>Perfil y Reporte</h2>
-                    <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.85rem' }}>Gestiona tus datos y descarga tu progreso</p>
+                    <h1 className="page-title">Perfil</h1>
+                    <p className="page-sub">{user?.email || 'Tus datos y tu informe'}</p>
                 </div>
             </div>
 
-            <div style={{ 
-                background: 'var(--bg-card)', 
-                padding: '1.5rem', 
-                borderRadius: '24px', 
-                border: '1px solid rgba(255,255,255,0.08)',
-                boxShadow: '0 8px 30px rgba(0,0,0,0.3)',
-                display: 'flex', flexDirection: 'column', gap: '1.5rem'
-            }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '1rem' }}>
-                    <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'white' }}>
-                        <Info size={18} color="var(--primary)" /> Contexto Inicial
-                    </h3>
+            <form onSubmit={saveProfile} className="card stack" style={{ '--gap': '1rem' }}>
+                <div>
+                    <h2 className="card-title">Punto de partida</h2>
+                    <p className="card-sub">Sale en el informe PDF para dar contexto a tu progreso.</p>
                 </div>
 
-                <form onSubmit={saveProfile} style={{ display: 'grid', gap: '1rem' }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1rem' }}>
-                        <div>
-                            <label style={labelStyle}>Edad</label>
-                            <input type="number" name="age" value={profileData.age} onChange={handleProfileChange} style={inputStyle} placeholder="Ej. 25" />
-                        </div>
-                        <div>
-                            <label style={labelStyle}>Estatura (cm)</label>
-                            <input type="number" name="height" value={profileData.height} onChange={handleProfileChange} style={inputStyle} placeholder="Ej. 175" />
-                        </div>
-                        <div>
-                            <label style={labelStyle}>Peso Inicial (kg)</label>
-                            <input type="number" name="weight" value={profileData.weight} onChange={handleProfileChange} style={inputStyle} placeholder="Ej. 70.5" />
-                        </div>
-                    </div>
-                    
-                    <div>
-                        <label style={labelStyle}>Fecha de Inicio</label>
-                        <input type="date" name="start_date" value={profileData.start_date} onChange={handleProfileChange} style={inputStyle} />
-                    </div>
+                <div className="profile-grid">
+                    <label className="field">
+                        <span className="field__label">Edad</span>
+                        <input className="input num" type="number" inputMode="numeric" name="age" value={profileData.age} onChange={handleProfileChange} placeholder="25" />
+                    </label>
+                    <label className="field">
+                        <span className="field__label">Estatura (cm)</span>
+                        <input className="input num" type="number" inputMode="numeric" name="height" value={profileData.height} onChange={handleProfileChange} placeholder="175" />
+                    </label>
+                    <label className="field">
+                        <span className="field__label">Peso inicial (kg)</span>
+                        <input className="input num" type="number" inputMode="decimal" name="weight" value={profileData.weight} onChange={handleProfileChange} placeholder="70,5" />
+                    </label>
+                    <label className="field">
+                        <span className="field__label">Fecha de inicio</span>
+                        <input className="input" type="date" name="start_date" value={profileData.start_date} onChange={handleProfileChange} />
+                    </label>
+                </div>
 
-                    <div>
-                        <label style={labelStyle}>Tiempo de Descanso Automático (Segundos)</label>
-                        <input type="number" name="rest_time" value={profileData.rest_time} onChange={handleProfileChange} style={inputStyle} placeholder="Ej. 180 (3 min), 90 (1.5 min)" />
-                    </div>
+                <label className="field">
+                    <span className="field__label">Objetivo principal</span>
+                    <select className="input" name="goal" value={profileData.goal} onChange={handleProfileChange}>
+                        <option value="hipertrofia">Hipertrofia</option>
+                        <option value="mejora estética">Mejora estética</option>
+                        <option value="fuerza">Ganar fuerza</option>
+                        <option value="pérdida de peso">Perder peso</option>
+                        <option value="salud">Salud general</option>
+                    </select>
+                </label>
 
-                    <div>
-                        <label style={labelStyle}>Objetivo Principal</label>
-                        <select name="goal" value={profileData.goal} onChange={handleProfileChange} style={{...inputStyle, WebkitAppearance: 'none'}}>
-                            <option value="hipertrofia">Hipertrofia</option>
-                            <option value="mejora estética">Mejora Estética</option>
-                            <option value="fuerza">Ganancia de Fuerza</option>
-                            <option value="pérdida de peso">Pérdida de Peso</option>
-                            <option value="salud">Salud General</option>
-                        </select>
-                    </div>
+                <label className="field">
+                    <span className="field__label">Descanso entre series (segundos)</span>
+                    <input className="input num" type="number" inputMode="numeric" name="rest_time" value={profileData.rest_time} onChange={handleProfileChange} placeholder="180" />
+                    <span className="faint" style={{ fontSize: '0.8125rem' }}>El temporizador arranca con este tiempo al marcar una serie. 90 = 1,5 min.</span>
+                </label>
 
-                    <div>
-                        <label style={labelStyle}>Observaciones iniciales (Lesiones, experiencia)</label>
-                        <textarea name="observations" value={profileData.observations} onChange={handleProfileChange} style={{...inputStyle, minHeight: '80px', resize: 'vertical'}} placeholder="Ej. Principiante, lesión en hombro derecho..." />
-                    </div>
+                <label className="field">
+                    <span className="field__label">Observaciones (lesiones, experiencia)</span>
+                    <textarea className="input" name="observations" value={profileData.observations} onChange={handleProfileChange} placeholder="Principiante, molestia en el hombro derecho…" />
+                </label>
 
-                    <button type="submit" style={{
-                        background: 'rgba(255,255,255,0.05)', color: 'white', border: '1px solid rgba(255,255,255,0.1)',
-                        padding: '0.8rem', borderRadius: '12px', fontWeight: 'bold', cursor: 'pointer', marginTop: '0.5rem'
-                    }}>
-                        Guardar Perfil
-                    </button>
-                </form>
-            </div>
-            
-            <div style={{ background: 'var(--bg-card)', padding: '1.5rem', borderRadius: '24px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                <h3 style={{ margin: '0 0 1rem 0', color: 'white', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <FileText size={18} color="var(--primary)" /> Generar Reporte PDF
-                </h3>
-                
-                <div style={{ marginBottom: '1.5rem' }}>
-                    <label style={labelStyle}>Rango de Tiempo</label>
-                    <select 
-                        value={reportTimeframe} 
-                        onChange={(e) => setReportTimeframe(e.target.value)}
-                        style={{...inputStyle, WebkitAppearance: 'none'}}
-                    >
+                <button type="submit" className="btn btn--block">Guardar perfil</button>
+            </form>
+
+            <section className="card stack" style={{ '--gap': '1rem' }} aria-labelledby="report-title">
+                <div>
+                    <h2 className="card-title" id="report-title">Informe en PDF</h2>
+                    <p className="card-sub">Tus datos, medidas y registros de entrenamiento en un documento.</p>
+                </div>
+
+                <label className="field">
+                    <span className="field__label">Periodo</span>
+                    <select className="input" value={reportTimeframe} onChange={(e) => setReportTimeframe(e.target.value)}>
                         <option value="todo">Todo el historial</option>
-                        <option value="dia">Día de hoy</option>
+                        <option value="dia">Hoy</option>
                         <option value="semana">Esta semana</option>
                         <option value="mes">Este mes</option>
                         <option value="año">Este año</option>
                     </select>
-                </div>
+                </label>
 
-                <button
-                    onClick={generatePdfReport}
-                    disabled={isGenerating}
-                style={{
-                    background: 'linear-gradient(135deg, var(--primary) 0%, #3b82f6 100%)',
-                    color: '#0f172a',
-                    border: 'none',
-                    padding: '1.25rem',
-                    borderRadius: '20px',
-                    fontWeight: '900',
-                    fontSize: '1.1rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.75rem',
-                    boxShadow: '0 8px 25px -5px rgba(34, 211, 238, 0.5)',
-                    cursor: isGenerating ? 'not-allowed' : 'pointer',
-                    transition: 'all 0.3s',
-                    marginTop: '1rem',
-                    width: '100%'
-                }}
-            >
-                <FileText size={24} />
-                {isGenerating ? 'GENERANDO...' : 'GENERAR REPORTE PDF'}
+                <button className="btn btn--primary btn--lg btn--block" onClick={generatePdfReport} disabled={isGenerating}>
+                    <FileText size={20} aria-hidden="true" />
+                    {isGenerating ? 'Generando…' : 'Crear informe'}
                 </button>
 
                 {pdfUrl && !isGenerating && (
-                    <a
-                        href={pdfUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{
-                            background: 'rgba(34, 211, 238, 0.1)',
-                            color: 'var(--primary)',
-                            border: '1px solid var(--primary)',
-                            padding: '1rem',
-                            borderRadius: '20px',
-                            fontWeight: 'bold',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '0.5rem',
-                            marginTop: '1rem',
-                            textDecoration: 'none',
-                            width: '100%',
-                            boxShadow: '0 4px 15px rgba(34, 211, 238, 0.2)'
-                        }}
-                    >
-                        <Download size={20} /> VER REPORTE LISTO
+                    <a className="btn btn--lg btn--block" href={pdfUrl} target="_blank" rel="noreferrer">
+                        <Download size={20} aria-hidden="true" /> Abrir informe
                     </a>
                 )}
-            </div>
+            </section>
         </div>
     );
 }
-
-const labelStyle = {
-    display: 'block', 
-    marginBottom: '0.5rem', 
-    color: 'var(--text-muted)', 
-    fontSize: '0.8rem', 
-    fontWeight: 'bold', 
-    textTransform: 'uppercase', 
-    letterSpacing: '0.5px'
-};
-
-const inputStyle = {
-    width: '100%', 
-    padding: '0.75rem', 
-    borderRadius: '12px', 
-    border: '1px solid rgba(255,255,255,0.1)', 
-    background: 'rgba(0,0,0,0.2)', 
-    color: 'white', 
-    outline: 'none',
-    fontFamily: 'inherit'
-};

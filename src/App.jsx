@@ -1,6 +1,6 @@
-import { useState } from 'react'
 import './App.css'
-import { Dumbbell, LineChart, BarChart2, LogOut, Calendar, Settings, RefreshCw } from 'lucide-react'
+import { NavLink, Navigate, Route, Routes } from 'react-router'
+import { Dumbbell, LineChart, BarChart2, LogOut, Settings, RefreshCw } from 'lucide-react'
 import { WorkoutView } from './components/WorkoutView'
 import { ProgressView } from './components/ProgressView'
 import { LoginView } from './components/LoginView'
@@ -9,9 +9,40 @@ import { AnalyticsView } from './components/AnalyticsView'
 import { useStore } from './hooks/useStore'
 import { Toaster } from 'sonner'
 
+const NAV_ITEMS = [
+  { path: '/entrenar', label: 'Entrenar', Icon: Dumbbell },
+  { path: '/progreso', label: 'Progreso', Icon: LineChart },
+  { path: '/estadisticas', label: 'Estadísticas', Icon: BarChart2 },
+  { path: '/perfil', label: 'Perfil', Icon: Settings },
+];
+
+const DEFAULT_PATH = NAV_ITEMS[0].path;
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/entrenar">
+        <Route index element={<WorkoutView />} />
+        <Route path=":routineId" element={<WorkoutView />} />
+        <Route path=":routineId/:exerciseId" element={<WorkoutView />} />
+      </Route>
+
+      <Route path="/progreso">
+        <Route index element={<Navigate to="nueva" replace />} />
+        <Route path="nueva" element={<ProgressView tab="add" />} />
+        <Route path="evolucion" element={<ProgressView tab="history" />} />
+        <Route path="evolucion/:measurementId/editar" element={<ProgressView tab="add" />} />
+      </Route>
+
+      <Route path="/estadisticas" element={<AnalyticsView />} />
+      <Route path="/perfil" element={<ProfileView />} />
+      <Route path="*" element={<Navigate to={DEFAULT_PATH} replace />} />
+    </Routes>
+  );
+}
+
 function App() {
   const { user, logout, isSyncing } = useStore();
-  const [view, setView] = useState('workout');
 
   if (!user) {
     return <LoginView />;
@@ -19,154 +50,40 @@ function App() {
 
   return (
     <div className="app-container">
-      <Toaster richColors position="top-center" theme="dark" />
-      <header style={{ marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1 style={{ fontSize: '1.5rem', fontWeight: '800', background: 'linear-gradient(to right, var(--primary), var(--secondary))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', margin: 0 }}>
-          GYM TRACKER
-        </h1>
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+      <Toaster position="top-center" theme="dark" toastOptions={{ className: 'app-toast' }} />
+      <header className="app-header">
+        <p className="app-brand">Gym Tracker</p>
+        <div className="app-header__actions">
           {isSyncing && (
-            <div 
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.25rem',
-                color: 'var(--primary)',
-                fontSize: '0.75rem',
-                fontWeight: 'bold',
-                padding: '0.25rem 0.5rem',
-                background: 'rgba(34, 211, 238, 0.1)',
-                borderRadius: '12px'
-              }}
-              title="Sincronizando..."
-            >
-              <RefreshCw size={14} className="spin-animation" />
-              <span>Sincronizando</span>
-            </div>
+            <span className="app-sync" role="status">
+              <RefreshCw size={14} className="spin-animation" aria-hidden="true" />
+              Sincronizando
+            </span>
           )}
-          <button
-            onClick={logout}
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '50%',
-              background: 'var(--bg-card)',
-              border: 'var(--glass-border)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--text-muted)',
-              cursor: 'pointer'
-            }}
-            title="Cerrar Sesión"
-          >
-            <LogOut size={16} />
+          <button className="app-icon-button" onClick={logout} title="Cerrar sesión" aria-label="Cerrar sesión">
+            <LogOut size={18} />
           </button>
         </div>
       </header>
 
-      <main style={{ paddingBottom: '5rem' }}>
-        {view === 'workout' && <WorkoutView />}
-        {view === 'progress' && <ProgressView />}
-        {view === 'analytics' && <AnalyticsView />}
-        {view === 'profile' && <ProfileView />}
+      <main>
+        <AppRoutes />
       </main>
 
-      {/* Bottom Navigation */}
-      <nav style={{
-        position: 'fixed',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        width: '100%',
-        display: 'flex',
-        justifyContent: 'space-around',
-        alignItems: 'center',
-        background: 'rgba(15, 23, 42, 0.95)',
-        padding: '0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom))',
-        borderTopLeftRadius: '20px',
-        borderTopRightRadius: '20px',
-        borderTop: '1px solid rgba(255, 255, 255, 0.1)',
-        backdropFilter: 'blur(12px)',
-        boxShadow: '0 -4px 20px rgba(0, 0, 0, 0.3)',
-        zIndex: 9999,
-        transform: 'translate3d(0,0,100px)' // Force hardware acceleration and z-position
-      }}>
-        {/* ENTRENAR */}
-        <button
-          onClick={() => setView('workout')}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: view === 'workout' ? 'var(--primary)' : 'var(--text-muted)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '0.25rem',
-            padding: '0.25rem',
-            flex: 1
-          }}
-        >
-          <Dumbbell size={24} />
-          <span style={{ fontSize: '0.65rem', fontWeight: 'bold', letterSpacing: '0.5px' }}>ENTRENAR</span>
-        </button>
-
-        {/* PROGRESO */}
-        <button
-          onClick={() => setView('progress')}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: view === 'progress' ? 'var(--primary)' : 'var(--text-muted)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '0.25rem',
-            padding: '0.25rem',
-            flex: 1
-          }}
-        >
-          <LineChart size={24} />
-          <span style={{ fontSize: '0.65rem', fontWeight: 'bold', letterSpacing: '0.5px' }}>PROGRESO</span>
-        </button>
-
-        {/* ANALITICAS */}
-        <button
-          onClick={() => setView('analytics')}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: view === 'analytics' ? 'var(--primary)' : 'var(--text-muted)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '0.25rem',
-            padding: '0.25rem',
-            flex: 1
-          }}
-        >
-          <BarChart2 size={24} />
-          <span style={{ fontSize: '0.65rem', fontWeight: 'bold', letterSpacing: '0.5px' }}>STATS</span>
-        </button>
-
-        {/* PERFIL */}
-        <button
-          onClick={() => setView('profile')}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: view === 'profile' ? 'var(--primary)' : 'var(--text-muted)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '0.25rem',
-            padding: '0.25rem',
-            flex: 1
-          }}
-        >
-          <Settings size={24} />
-          <span style={{ fontSize: '0.65rem', fontWeight: 'bold', letterSpacing: '0.5px' }}>PERFIL</span>
-        </button>
+      <nav className="app-nav" aria-label="Secciones">
+        {NAV_ITEMS.map(({ path, label, Icon }) => {
+          const NavIcon = Icon;
+          return (
+            <NavLink key={path} to={path} className="app-nav__item">
+              {({ isActive }) => (
+                <>
+                  <NavIcon size={22} strokeWidth={isActive ? 2.25 : 1.75} aria-hidden="true" />
+                  <span>{label}</span>
+                </>
+              )}
+            </NavLink>
+          );
+        })}
       </nav>
     </div>
   )

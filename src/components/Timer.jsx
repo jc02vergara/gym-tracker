@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Play, Pause, RotateCcw, X, Timer as TimerIcon } from 'lucide-react';
+import { Play, Pause, RotateCcw, X } from 'lucide-react';
 import { scheduleNotification, cancelNotification } from '../utils/notifications';
 
 export function Timer({ initialSeconds = 180, onComplete, onClose, isLastSet }) {
@@ -95,70 +95,23 @@ export function Timer({ initialSeconds = 180, onComplete, onClose, isLastSet }) 
     const progress = ((initialSeconds - timeLeft) / initialSeconds) * 100;
 
     return (
-        <div style={{
-            position: 'fixed',
-            top: '4rem',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            width: 'auto',
-            minWidth: '300px',
-            background: 'rgba(15, 23, 42, 0.95)',
-            backdropFilter: 'blur(10px)',
-            border: '1px solid var(--primary)',
-            borderRadius: '9999px',
-            padding: '0.5rem 1.5rem',
-            zIndex: 1000,
-            boxShadow: '0 4px 20px rgba(0, 0, 0, 0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1.5rem',
-            justifyContent: 'space-between'
-        }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <TimerIcon size={20} color="var(--primary)" />
-                <span style={{ fontSize: '1.5rem', fontWeight: 'bold', fontFamily: 'monospace', color: 'white', lineHeight: 1, letterSpacing: '2px' }}>
-                    {formatTime(timeLeft)}
-                </span>
+        <div className="rest-timer" role="timer" aria-label="Descanso">
+            <div className="rest-timer__track" aria-hidden="true">
+                <div className="rest-timer__fill" style={{ width: `${100 - progress}%` }} />
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <button onClick={toggle} style={{
-                    background: 'rgba(255,255,255,0.1)', border: 'none',
-                    color: 'white', padding: '0.5rem', borderRadius: '50%',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    cursor: 'pointer'
-                }}>
-                    {isActive ? <Pause size={16} /> : <Play size={16} />}
-                </button>
-                <button onClick={reset} style={{
-                    background: 'rgba(255,255,255,0.1)', border: 'none',
-                    color: 'white', padding: '0.5rem', borderRadius: '50%',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    cursor: 'pointer'
-                }}>
-                    <RotateCcw size={16} />
-                </button>
-                <button onClick={handleClose} style={{
-                    background: 'transparent', border: 'none',
-                    color: 'var(--text-muted)', padding: '0.25rem',
-                    marginLeft: '0.5rem', cursor: 'pointer'
-                }}>
-                    <X size={18} />
-                </button>
+            <div className="grow">
+                <p className="rest-timer__label">{isActive ? 'Descanso' : timeLeft === 0 ? 'A por la siguiente' : 'En pausa'}</p>
+                <p className="rest-timer__time">{formatTime(timeLeft)}</p>
             </div>
-            
-            {/* Minimal Progress Bar at bottom of pill */}
-            <div style={{ 
-                position: 'absolute', 
-                bottom: '0', 
-                left: '20px', 
-                right: '20px', 
-                height: '2px', 
-                background: 'rgba(255,255,255,0.1)', 
-                overflow: 'hidden' 
-            }}>
-                <div style={{ width: `${100 - progress}%`, height: '100%', background: 'var(--primary)', transition: 'width 0.2s linear' }} />
-            </div>
+            <button className="icon-btn icon-btn--boxed" onClick={toggle} aria-label={isActive ? 'Pausar' : 'Seguir'}>
+                {isActive ? <Pause size={18} /> : <Play size={18} />}
+            </button>
+            <button className="icon-btn icon-btn--boxed" onClick={reset} aria-label="Reiniciar descanso">
+                <RotateCcw size={18} />
+            </button>
+            <button className="icon-btn" onClick={handleClose} aria-label="Cerrar temporizador">
+                <X size={20} />
+            </button>
         </div>
     );
 }

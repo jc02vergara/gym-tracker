@@ -1,9 +1,31 @@
-import { createContext, useState, useEffect, useContext, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
+import { toast } from "sonner";
 import { supabase } from "../supabase";
-
-const StoreContext = createContext(null);
+import { StoreContext } from "./context";
 
 const SYNC_QUEUE_KEY = "gym_sync_queue";
+
+// Un cambio rechazado por el servidor (datos inválidos, permisos) se descarta tras estos intentos
+const MAX_SYNC_ATTEMPTS = 5;
+
+// Fallos que se arreglan solos: sin red (status 0), sesión por refrescar, saturación o servidor caído
+const isTransientError = (status) => !status || status === 401 || status === 408 || status === 429 || status >= 500;
+
+// Todo lo que la app guarda en localStorage para la sesión de un usuario
+const LOCAL_KEYS = ["gym-user", "gym-routines", "gym-logs", "gym-measurements", "gym-sessions", "gym-active-session", SYNC_QUEUE_KEY];
+
+// Supabase devuelve como máximo 1000 filas por consulta: pedir por páginas hasta agotar.
+// El orden por id desempata para que las páginas no se solapen ni salten filas.
+const PAGE_SIZE = 1000;
+async function fetchAll(buildQuery) {
+    const rows = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, error } = await buildQuery().order('id').range(from, from + PAGE_SIZE - 1);
+        if (error) throw error;
+        rows.push(...data);
+        if (data.length < PAGE_SIZE) return rows;
+    }
+}
 
 export function StoreProvider({ children }) {
     /* Auth State */
@@ -59,32 +81,36 @@ export function StoreProvider({ children }) {
         const startTime = Date.now();
         const newQueue = [];
 
+        let dropped = 0;
+
         for (const item of queue) {
+            const { table, type, data, id } = item;
+            let result;
             try {
-                const { table, type, data, id } = item;
-                let error = null;
-
-                if (type === 'INSERT') {
-                    const { error: err } = await supabase.from(table).insert(data);
-                    error = err;
-                } else if (type === 'UPDATE') {
-                    const { error: err } = await supabase.from(table).update(data).eq('id', id);
-                    error = err;
-                } else if (type === 'DELETE') {
-                    const { error: err } = await supabase.from(table).delete().eq('id', id);
-                    error = err;
-                }
-
-                if (error) {
-                    console.error("Sync error:", error);
-                    newQueue.push(item);
-                }
+                if (type === 'INSERT') result = await supabase.from(table).insert(data);
+                else if (type === 'UPDATE') result = await supabase.from(table).update(data).eq('id', id);
+                else if (type === 'DELETE') result = await supabase.from(table).delete().eq('id', id);
             } catch (err) {
-                console.error("Sync Exception:", err);
+                result = { error: err, status: 0 };
+            }
+            if (!result?.error) continue;
+
+            console.error("Sync error:", result.error);
+            if (isTransientError(result.status)) {
+                // Sin red o servidor caído: reintentar más tarde sin gastar intentos
                 newQueue.push(item);
+            } else if ((item.attempts || 0) + 1 < MAX_SYNC_ATTEMPTS) {
+                newQueue.push({ ...item, attempts: (item.attempts || 0) + 1 });
+            } else {
+                dropped++;
             }
         }
         localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(newQueue));
+        if (dropped > 0) {
+            toast.error(`No se pudieron guardar ${dropped} cambio(s) en el servidor.`, {
+                description: "Recarga la app para ver los datos guardados.",
+            });
+        }
         
         // Ensure the sync icon is visible for at least 1.5 seconds
         const elapsed = Date.now() - startTime;
@@ -127,11 +153,13 @@ export function StoreProvider({ children }) {
         if (!navigator.onLine) return; // Rely on local data if offline
 
         try {
-            const { data: userData } = await supabase.from('users').select('*').eq('id', userId).single();
-            const { data: routinesData } = await supabase.from('routines').select('*, exercises(*)').eq('user_id', userId);
-            const { data: logsData } = await supabase.from('logs').select('*').eq('user_id', userId);
-            const { data: measureData } = await supabase.from('measurements').select('*').eq('user_id', userId);
-            const { data: sessionsData } = await supabase.from('workout_sessions').select('*').eq('user_id', userId).order('started_at', { ascending: false });
+            const [{ data: userData }, routinesData, logsData, measureData, sessionsData] = await Promise.all([
+                supabase.from('users').select('*').eq('id', userId).single(),
+                fetchAll(() => supabase.from('routines').select('*, exercises(*)').eq('user_id', userId)),
+                fetchAll(() => supabase.from('logs').select('*').eq('user_id', userId).order('created_at', { ascending: false })),
+                fetchAll(() => supabase.from('measurements').select('*').eq('user_id', userId)),
+                fetchAll(() => supabase.from('workout_sessions').select('*').eq('user_id', userId).order('started_at', { ascending: false })),
+            ]);
 
             if (userData && !isLoggedOutRef.current) {
                 const prefs = userData.measurement_prefs || ["Pecho", "Glúteos", "Brazos", "Piernas"];
@@ -171,7 +199,10 @@ export function StoreProvider({ children }) {
                 localStorage.setItem("gym-sessions", JSON.stringify(normalized));
             }
         } catch (error) {
-            console.log("Using local data due to error/offline", error);
+            console.error("Using local data due to error", error);
+            toast.error("No se pudieron cargar tus datos del servidor.", {
+                description: "Se muestran los guardados en este dispositivo.",
+            });
         }
     };
 
@@ -234,17 +265,26 @@ export function StoreProvider({ children }) {
         await linkAuthUser(data.user);
     };
 
-    const logout = () => {
+    const pendingSyncCount = () => JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY) || "[]").length;
+
+    const logout = async () => {
+        // Subir lo pendiente antes de cerrar la sesión (después RLS ya no lo aceptaría)
+        if (pendingSyncCount() > 0) await processSyncQueue();
+        const pending = pendingSyncCount();
+        if (pending > 0 && !window.confirm(`Hay ${pending} cambio(s) sin sincronizar que se perderán. ¿Cerrar sesión igualmente?`)) {
+            return;
+        }
+
         supabase.auth.signOut();
         isLoggedOutRef.current = true;
-        localStorage.removeItem("gym-user");
-        localStorage.removeItem("gym-routines");
-        localStorage.removeItem("gym-logs");
-        localStorage.removeItem("gym-measurements");
+        // Borrar todo para que el siguiente usuario del dispositivo no vea ni suba datos ajenos
+        LOCAL_KEYS.forEach(key => localStorage.removeItem(key));
         setUser(null);
         setRoutines([]);
         setLogs([]);
         setMeasurements([]);
+        setSessions([]);
+        setActiveSession(null);
         // Reset after state settles
         setTimeout(() => { isLoggedOutRef.current = false; }, 500);
     };
@@ -265,7 +305,7 @@ export function StoreProvider({ children }) {
         try {
             const { error } = await supabase.from('users').update(safeUpdates).eq('id', user.id);
             if (error) throw error;
-        } catch (error) {
+        } catch {
             addToQueue({ table: 'users', type: 'UPDATE', id: user.id, data: safeUpdates });
         }
     };
@@ -280,7 +320,7 @@ export function StoreProvider({ children }) {
         try {
             const { error } = await supabase.from('routines').insert(newRoutine);
             if (error) throw error;
-        } catch (error) {
+        } catch {
             addToQueue({ table: 'routines', type: 'INSERT', data: newRoutine });
         }
     };
@@ -290,7 +330,7 @@ export function StoreProvider({ children }) {
         try {
             const { error } = await supabase.from('routines').update(updates).eq('id', id);
             if (error) throw error;
-        } catch (error) {
+        } catch {
             addToQueue({ table: 'routines', type: 'UPDATE', id, data: updates });
         }
     };
@@ -300,7 +340,7 @@ export function StoreProvider({ children }) {
         try {
             const { error } = await supabase.from('routines').delete().eq('id', id);
             if (error) throw error;
-        } catch (error) {
+        } catch {
             addToQueue({ table: 'routines', type: 'DELETE', id });
         }
     };
@@ -316,11 +356,12 @@ export function StoreProvider({ children }) {
 
         // Sync to DB (update sort_order for all)
         updatedRoutines.forEach(async (routine, index) => {
-             try {
-                 await supabase.from('routines').update({ sort_order: index }).eq('id', routine.id);
-             } catch (error) {
-                 console.log("Error syncing sort_order", error);
-             }
+            try {
+                const { error } = await supabase.from('routines').update({ sort_order: index }).eq('id', routine.id);
+                if (error) throw error;
+            } catch {
+                addToQueue({ table: 'routines', type: 'UPDATE', id: routine.id, data: { sort_order: index } });
+            }
         });
     };
 
@@ -346,7 +387,7 @@ export function StoreProvider({ children }) {
         try {
             const { error } = await supabase.from('exercises').insert(newExercise);
             if (error) throw error;
-        } catch (error) {
+        } catch {
             addToQueue({ table: 'exercises', type: 'INSERT', data: newExercise });
         }
     };
@@ -364,7 +405,7 @@ export function StoreProvider({ children }) {
         try {
             const { error } = await supabase.from('exercises').delete().eq('id', exerciseId);
             if (error) throw error;
-        } catch (error) {
+        } catch {
             addToQueue({ table: 'exercises', type: 'DELETE', id: exerciseId });
         }
     };
@@ -378,7 +419,7 @@ export function StoreProvider({ children }) {
         try {
             const { error } = await supabase.from('exercises').update(updates).eq('id', id);
             if (error) throw error;
-        } catch (error) {
+        } catch {
              addToQueue({ table: 'exercises', type: 'UPDATE', id, data: updates });
         }
     };
@@ -399,9 +440,10 @@ export function StoreProvider({ children }) {
 
         updatedExercises.forEach(async (exercise, index) => {
             try {
-                await supabase.from('exercises').update({ sort_order: index }).eq('id', exercise.id);
-            } catch (error) {
-                console.log("Error syncing exercise sort_order", error);
+                const { error } = await supabase.from('exercises').update({ sort_order: index }).eq('id', exercise.id);
+                if (error) throw error;
+            } catch {
+                addToQueue({ table: 'exercises', type: 'UPDATE', id: exercise.id, data: { sort_order: index } });
             }
         });
     };
@@ -425,7 +467,7 @@ export function StoreProvider({ children }) {
         try {
             const { error } = await supabase.from('logs').insert(logData);
             if (error) throw error;
-        } catch (error) {
+        } catch {
             addToQueue({ table: 'logs', type: 'INSERT', data: logData });
         }
     };
@@ -455,7 +497,7 @@ export function StoreProvider({ children }) {
         try {
             const { error } = await supabase.from('logs').update(dbUpdates).eq('id', id);
             if (error) throw error;
-        } catch (error) {
+        } catch {
             console.log("Offline update queued");
             addToQueue({ table: 'logs', type: 'UPDATE', id, data: dbUpdates });
         }
@@ -466,7 +508,7 @@ export function StoreProvider({ children }) {
         try {
             const { error } = await supabase.from('logs').delete().eq('id', id);
             if (error) throw error;
-        } catch (error) {
+        } catch {
             addToQueue({ table: 'logs', type: 'DELETE', id });
         }
     };
@@ -485,7 +527,7 @@ export function StoreProvider({ children }) {
              // Ensure we are sending the correct columns to Supabase
              const { error } = await supabase.from('measurements').insert(mData);
              if (error) throw error;
-        } catch (error) {
+        } catch {
              addToQueue({ table: 'measurements', type: 'INSERT', data: mData });
         }
     };
@@ -495,7 +537,7 @@ export function StoreProvider({ children }) {
         try {
             const { error } = await supabase.from('measurements').update(updates).eq('id', id);
             if (error) throw error;
-        } catch (error) {
+        } catch {
             addToQueue({ table: 'measurements', type: 'UPDATE', id, data: updates });
         }
     };
@@ -505,7 +547,7 @@ export function StoreProvider({ children }) {
         try {
             const { error } = await supabase.from('measurements').delete().eq('id', id);
             if (error) throw error;
-        } catch (error) {
+        } catch {
             addToQueue({ table: 'measurements', type: 'DELETE', id });
         }
     };
@@ -562,12 +604,4 @@ export function StoreProvider({ children }) {
             {children}
         </StoreContext.Provider>
     );
-}
-
-export function useStoreContext() {
-    const context = useContext(StoreContext);
-    if (!context) {
-        throw new Error("useStore must be used within a StoreProvider");
-    }
-    return context;
 }

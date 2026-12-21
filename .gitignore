@@ -24,3 +24,15 @@ dist-ssr
 *.sw?
 
 .vercel
+
+# graphify: caché, copias con fecha y estado intermedio (se regeneran con `graphify update .`)
+graphify-out/cache/
+graphify-out/20*/
+graphify-out/.graphify_build_state.json
+graphify-out/.graphify_labels.pending.json
+graphify-out/.graphify_partition_cache.json
+
+# Skills de terceros: se instalan desde skills-lock.json; solo se versiona graphify
+.claude/skills/*
+!.claude/skills/graphify/
+.taste-skill/

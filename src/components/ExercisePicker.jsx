@@ -11,20 +11,6 @@ function normalize(str) {
         .replace(/[̀-ͯ]/g, '');
 }
 
-function chipStyle(active) {
-    return {
-        background: active ? 'var(--primary)' : 'rgba(255,255,255,0.05)',
-        color: active ? 'var(--bg-app)' : 'var(--text-muted)',
-        border: '1px solid ' + (active ? 'var(--primary)' : 'rgba(255,255,255,0.1)'),
-        borderRadius: '20px',
-        padding: '0.3rem 0.75rem',
-        fontSize: '0.75rem',
-        fontWeight: '700',
-        cursor: 'pointer',
-        whiteSpace: 'nowrap',
-    };
-}
-
 // Search-and-select catalog picker, backed by the exercises-dataset text data
 // (names/muscle groups only, no media — see src/data/exerciseCatalog.js).
 export function ExercisePicker({ onSelect, existingNames = [] }) {
@@ -70,173 +56,107 @@ export function ExercisePicker({ onSelect, existingNames = [] }) {
     };
 
     return (
-        <div
-            style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.65rem',
-                background: 'rgba(0,0,0,0.2)',
-                padding: '12px',
-                borderRadius: '16px',
-                border: '1px dashed rgba(255,255,255,0.15)',
-            }}
-        >
-            <div
-                style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    background: 'rgba(255,255,255,0.05)',
-                    borderRadius: '12px',
-                    padding: '0.5rem 0.75rem',
-                }}
-            >
-                <Search size={18} color="var(--text-muted)" />
+        <section className="card stack" style={{ '--gap': '0.875rem' }} aria-labelledby="picker-title">
+            <h2 className="card-title" id="picker-title">Añadir ejercicio</h2>
+
+            <div className="picker-search">
+                <Search size={18} className="picker-search__icon" aria-hidden="true" />
+                <label className="sr-only" htmlFor="picker-query">Buscar ejercicio</label>
                 <input
-                    type="text"
+                    id="picker-query"
+                    className="input"
+                    type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Busca un ejercicio (ej: press banca, sentadilla)..."
-                    style={{
-                        flex: 1,
-                        border: 'none',
-                        background: 'transparent',
-                        color: 'white',
-                        outline: 'none',
-                        fontSize: '1rem',
-                        fontWeight: '500',
-                    }}
+                    placeholder="Press banca, sentadilla, remo…"
                 />
                 {query && (
-                    <button
-                        onClick={() => setQuery('')}
-                        style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', padding: 0 }}
-                    >
-                        <X size={16} color="var(--text-muted)" />
+                    <button className="icon-btn picker-search__clear" onClick={() => setQuery('')} aria-label="Borrar búsqueda">
+                        <X size={16} />
                     </button>
                 )}
             </div>
 
-            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', overflowX: 'auto', paddingBottom: '2px' }}>
-                <button onClick={() => setBodyPart('')} style={chipStyle(bodyPart === '')}>
+            <div className="chip-scroll" role="group" aria-label="Grupo muscular">
+                <button className={bodyPart === '' ? 'chip chip--accent' : 'chip'} aria-pressed={bodyPart === ''} onClick={() => setBodyPart('')}>
                     Todos
                 </button>
                 {BODY_PARTS.map((bp) => (
                     <button
                         key={bp}
+                        className={bodyPart === bp ? 'chip chip--accent' : 'chip'}
+                        aria-pressed={bodyPart === bp}
                         onClick={() => setBodyPart(bp === bodyPart ? '' : bp)}
-                        style={chipStyle(bodyPart === bp)}
                     >
                         {BODY_PART_ES[bp] || bp}
                     </button>
                 ))}
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', maxHeight: '280px', overflowY: 'auto' }}>
-                {!hasFilter && (
-                    <p style={{ margin: '0.5rem 0', fontSize: '0.85rem', color: 'var(--text-muted)', textAlign: 'center' }}>
-                        Escribe un nombre o elige un grupo muscular para ver ejercicios.
-                    </p>
-                )}
-                {hasFilter && results.length === 0 && (
-                    <p style={{ margin: '0.5rem 0', fontSize: '0.85rem', color: 'var(--text-muted)', textAlign: 'center' }}>
-                        No se encontró ningún ejercicio con ese criterio.
-                    </p>
-                )}
-                {visibleResults.map((ex) => {
-                    const already = existingSet.has(normalize(ex.name));
-                    return (
-                        <button
-                            key={ex.id}
-                            onClick={() => !already && handlePick(ex)}
-                            disabled={already}
-                            style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                textAlign: 'left',
-                                width: '100%',
-                                padding: '0.6rem 0.75rem',
-                                borderRadius: '10px',
-                                background: already ? 'rgba(255,255,255,0.02)' : 'rgba(255,255,255,0.04)',
-                                border: '1px solid rgba(255,255,255,0.06)',
-                                color: already ? 'var(--text-muted)' : 'white',
-                                cursor: already ? 'default' : 'pointer',
-                                opacity: already ? 0.5 : 1,
-                            }}
-                        >
-                            <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                <span style={{ fontWeight: '700', fontSize: '0.95rem', textTransform: 'capitalize' }}>{ex.name}</span>
-                                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                                    {BODY_PART_ES[ex.bodyPart] || ex.bodyPart} · {EQUIPMENT_ES[ex.equipment] || ex.equipment}
+            {!hasFilter && (
+                <p className="muted" style={{ margin: 0, fontSize: '0.9375rem' }}>
+                    Escribe un nombre o elige un grupo muscular.
+                </p>
+            )}
+            {hasFilter && results.length === 0 && (
+                <p className="muted" style={{ margin: 0, fontSize: '0.9375rem' }}>
+                    Ningún ejercicio coincide. Prueba otra palabra o añade uno propio abajo.
+                </p>
+            )}
+            {visibleResults.length > 0 && (
+                <div className="list" style={{ maxHeight: '320px', overflowY: 'auto', background: 'var(--bg-inset)' }}>
+                    {visibleResults.map((ex) => {
+                        const already = existingSet.has(normalize(ex.name));
+                        return (
+                            <button
+                                key={ex.id}
+                                className="list-row"
+                                style={{ minHeight: '3.5rem', opacity: already ? 0.5 : 1, cursor: already ? 'default' : 'pointer' }}
+                                onClick={() => !already && handlePick(ex)}
+                                disabled={already}
+                            >
+                                <span className="grow">
+                                    <span className="list-row__title" style={{ display: 'block', fontSize: '0.9375rem', textTransform: 'capitalize' }}>{ex.name}</span>
+                                    <span className="list-row__meta" style={{ display: 'block' }}>
+                                        {BODY_PART_ES[ex.bodyPart] || ex.bodyPart} · {EQUIPMENT_ES[ex.equipment] || ex.equipment}
+                                    </span>
                                 </span>
-                            </span>
-                            {already ? (
-                                <span style={{ fontSize: '0.7rem', flexShrink: 0, marginLeft: '0.5rem' }}>Ya añadido</span>
-                            ) : (
-                                <Plus size={16} color="var(--primary)" style={{ flexShrink: 0, marginLeft: '0.5rem' }} />
-                            )}
-                        </button>
-                    );
-                })}
-                {results.length > RESULTS_LIMIT && (
-                    <p style={{ margin: '0.25rem 0 0', fontSize: '0.75rem', color: 'var(--text-muted)', textAlign: 'center' }}>
-                        +{results.length - RESULTS_LIMIT} más — afina tu búsqueda para verlos.
-                    </p>
-                )}
-            </div>
+                                {already ? (
+                                    <span className="faint" style={{ fontSize: '0.8125rem' }}>Ya está</span>
+                                ) : (
+                                    <Plus size={18} color="var(--primary)" aria-hidden="true" />
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+            {results.length > RESULTS_LIMIT && (
+                <p className="faint" style={{ margin: 0, fontSize: '0.8125rem' }}>
+                    Y {results.length - RESULTS_LIMIT} más. Escribe algo más concreto para verlos.
+                </p>
+            )}
 
-            <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '0.5rem' }}>
-                {!showCustom ? (
-                    <button
-                        onClick={() => setShowCustom(true)}
-                        style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: 'var(--text-muted)',
-                            fontSize: '0.8rem',
-                            cursor: 'pointer',
-                            textDecoration: 'underline',
-                            padding: 0,
-                        }}
-                    >
-                        ¿No lo encuentras? Añadir uno personalizado
-                    </button>
-                ) : (
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
-                        <input
-                            type="text"
-                            value={customName}
-                            onChange={(e) => setCustomName(e.target.value)}
-                            placeholder="Nombre del ejercicio personalizado..."
-                            autoFocus
-                            style={{
-                                flex: 1,
-                                border: 'none',
-                                background: 'rgba(255,255,255,0.05)',
-                                borderRadius: '8px',
-                                padding: '0.5rem 0.75rem',
-                                color: 'white',
-                                outline: 'none',
-                            }}
-                        />
-                        <button
-                            onClick={handleAddCustom}
-                            style={{
-                                background: 'var(--primary)',
-                                color: 'var(--bg-app)',
-                                border: 'none',
-                                borderRadius: '8px',
-                                padding: '0.5rem 1rem',
-                                fontWeight: '700',
-                                cursor: 'pointer',
-                            }}
-                        >
-                            OK
-                        </button>
-                    </div>
-                )}
-            </div>
-        </div>
+            <hr className="divider" />
+            {!showCustom ? (
+                <button className="btn btn--ghost btn--sm" style={{ alignSelf: 'flex-start', marginLeft: '-0.75rem' }} onClick={() => setShowCustom(true)}>
+                    <Plus size={16} aria-hidden="true" /> Añadir uno propio
+                </button>
+            ) : (
+                <form className="row" onSubmit={(e) => { e.preventDefault(); handleAddCustom(); }}>
+                    <label className="sr-only" htmlFor="picker-custom">Nombre del ejercicio</label>
+                    <input
+                        id="picker-custom"
+                        className="input grow"
+                        type="text"
+                        value={customName}
+                        onChange={(e) => setCustomName(e.target.value)}
+                        placeholder="Nombre del ejercicio"
+                        autoFocus
+                    />
+                    <button type="submit" className="btn btn--primary" disabled={!customName.trim()}>Añadir</button>
+                </form>
+            )}
+        </section>
     );
 }

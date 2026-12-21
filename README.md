@@ -32,6 +32,10 @@ Configuración en Supabase:
 1. **Authentication → Email Templates → Magic Link**: el cuerpo debe incluir `{{ .Token }}` para que el correo traiga el código en vez de un enlace.
 2. **Authentication → Users → Add user**: crea el usuario con su correo (marcando *Auto Confirm User*) y pon ese mismo correo en `public.users.email`.
 
+## Base de datos
+
+Los cambios de esquema están en `supabase/migrations/`, en el orden en que se aplicaron (el prefijo es la fecha). Son incrementales sobre las tablas `users`, `routines`, `exercises`, `logs` y `measurements`, que ya existen en el proyecto de Supabase. Para un cambio nuevo, crea un archivo con la fecha actual (`AAAAMMDDHHMMSS_descripcion.sql`) y ejecútalo en **SQL Editor** o con `supabase db push`.
+
 ## Seguridad (RLS)
 
-Todas las tablas tienen Row Level Security (`supabase_rls.sql`): cada sesión solo puede leer y modificar los datos del usuario de `public.users` cuyo `email` coincide con el correo verificado de la sesión. Sin sesión no se puede leer nada.
+Todas las tablas tienen Row Level Security (`supabase/migrations/20261117000001_rls.sql`): cada sesión solo puede leer y modificar los datos del usuario de `public.users` cuyo `email` coincide con el correo verificado de la sesión. Sin sesión no se puede leer nada.
