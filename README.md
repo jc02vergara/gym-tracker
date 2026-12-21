@@ -39,3 +39,23 @@ Los cambios de esquema están en `supabase/migrations/`, en el orden en que se a
 ## Seguridad (RLS)
 
 Todas las tablas tienen Row Level Security (`supabase/migrations/20261117000001_rls.sql`): cada sesión solo puede leer y modificar los datos del usuario de `public.users` cuyo `email` coincide con el correo verificado de la sesión. Sin sesión no se puede leer nada.
+
+## Asistente de IA (Gemini)
+
+Cuatro funciones usan Gemini a través de la Edge Function `supabase/functions/ai` (la clave nunca llega al navegador):
+
+- **Resumen post-entreno**: al terminar una sesión se abre un resumen con duración, volumen, récords y un comentario del coach.
+- **Coach de progresión**: en cada ejercicio, *Pedir sugerencia* propone peso, reps y series para hoy; *Usar* rellena el formulario. La sugerencia se guarda en el dispositivo hasta el día siguiente o hasta un registro nuevo.
+- **Informe de progreso con IA**: en Perfil, *Crear informe* genera un PDF con resumen del periodo frente al anterior, análisis del coach (valoración, mejoras, puntos débiles, errores, evolución del peso y las medidas, recomendaciones priorizadas y objetivos a 4 semanas), progreso por ejercicio (1RM estimado, series completadas) y el registro completo. El análisis también se muestra en la página. Si la IA falla, el PDF sale sin esa sección.
+- **Pregunta a tus datos**: en Estadísticas, un chat que consulta tus registros y medidas con *function calling*, siempre con el JWT del usuario (aplica RLS).
+
+Puesta en marcha (con la [CLI de Supabase](https://supabase.com/docs/guides/cli)):
+
+```bash
+supabase link --project-ref azsiafacdbcsjuszjxbk
+supabase db push                                   # crea ai_usage y consume_ai_quota()
+supabase secrets set GEMINI_API_KEY=<tu clave de Google AI Studio>
+supabase functions deploy ai
+```
+
+Secretos opcionales: `GEMINI_MODEL` (por defecto `gemini-flash-latest`), `GEMINI_FALLBACK_MODELS` (modelos de respaldo separados por comas si el principal está saturado; por defecto `gemini-flash-lite-latest,gemini-2.5-flash`) y `AI_DAILY_LIMIT` (consultas por usuario y día, por defecto 40).

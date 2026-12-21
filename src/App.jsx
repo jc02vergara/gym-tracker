@@ -6,6 +6,7 @@ import { ProgressView } from './components/ProgressView'
 import { LoginView } from './components/LoginView'
 import { ProfileView } from './components/ProfileView'
 import { AnalyticsView } from './components/AnalyticsView'
+import { SessionSummarySheet } from './components/workout/SessionSummarySheet'
 import { useStore } from './hooks/useStore'
 import { Toaster } from 'sonner'
 
@@ -42,7 +43,7 @@ function AppRoutes() {
 }
 
 function App() {
-  const { user, logout, isSyncing } = useStore();
+  const { user, logout, isSyncing, finishedSession, clearFinishedSession, logs, routines } = useStore();
 
   if (!user) {
     return <LoginView />;
@@ -69,6 +70,10 @@ function App() {
       <main>
         <AppRoutes />
       </main>
+
+      {finishedSession && (
+        <SessionSummarySheet key={finishedSession.id} session={finishedSession} logs={logs} routines={routines} onClose={clearFinishedSession} />
+      )}
 
       <nav className="app-nav" aria-label="Secciones">
         {NAV_ITEMS.map(({ path, label, Icon }) => {

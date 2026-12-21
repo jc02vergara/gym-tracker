@@ -7,6 +7,7 @@ import { confirmAction } from '../../utils/ui';
 import { fmtNum } from '../../utils/theme';
 import { Timer } from '../Timer';
 import { ExerciseHistory } from './ExerciseHistory';
+import { CoachCard } from './CoachCard';
 import { parseRepsRange, unitLabelFor } from './utils';
 
 // Reps iniciales: las de la última vez, o el primer valor del rango objetivo
@@ -142,6 +143,17 @@ export function ExerciseLogger({ routine, exercise }) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
+    const handleApplySuggestion = (suggestion) => {
+        const suggestedReps = String(suggestion.reps);
+        setEditingLogId(null);
+        setWeight(String(suggestion.weight));
+        setSets(String(suggestion.sets));
+        setUnit(suggestion.unit);
+        setReps(suggestedReps);
+        setIsCustomReps(!repOptions.includes(suggestedReps));
+        toast.success('Sugerencia aplicada. Revísala y pulsa Registrar.');
+    };
+
     const handleDeleteLog = (id) => {
         confirmAction('¿Eliminar este registro?', () => {
             deleteLog(id);
@@ -177,6 +189,8 @@ export function ExerciseLogger({ routine, exercise }) {
                     {lastLog && <> · Última vez {fmtNum(lastLog.weight)} {unitLabelFor(lastLog.unit || 'kg')} × {lastLog.reps}</>}
                 </p>
             </div>
+
+            <CoachCard exercise={exercise} exerciseLogs={exerciseLogs} onApply={handleApplySuggestion} />
 
             <form className="card stack" style={{ '--gap': '1rem' }} onSubmit={handleLogSet}>
                 <div className="row row--between row--wrap">

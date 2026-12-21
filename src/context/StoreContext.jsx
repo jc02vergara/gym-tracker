@@ -12,7 +12,7 @@ const MAX_SYNC_ATTEMPTS = 5;
 const isTransientError = (status) => !status || status === 401 || status === 408 || status === 429 || status >= 500;
 
 // Todo lo que la app guarda en localStorage para la sesión de un usuario
-const LOCAL_KEYS = ["gym-user", "gym-routines", "gym-logs", "gym-measurements", "gym-sessions", "gym-active-session", SYNC_QUEUE_KEY];
+const LOCAL_KEYS = ["gym-user", "gym-routines", "gym-logs", "gym-measurements", "gym-sessions", "gym-active-session", "gym-ai-coach", SYNC_QUEUE_KEY];
 
 // Supabase devuelve como máximo 1000 filas por consulta: pedir por páginas hasta agotar.
 // El orden por id desempata para que las páginas no se solapen ni salten filas.
@@ -54,6 +54,8 @@ export function StoreProvider({ children }) {
         const saved = localStorage.getItem("gym-active-session");
         return saved ? JSON.parse(saved) : null;
     });
+    // Sesión recién terminada, para mostrar su resumen (no se persiste)
+    const [finishedSession, setFinishedSession] = useState(null);
 
     // Sync UI State
     const [isSyncing, setIsSyncing] = useState(false);
@@ -285,6 +287,7 @@ export function StoreProvider({ children }) {
         setMeasurements([]);
         setSessions([]);
         setActiveSession(null);
+        setFinishedSession(null);
         // Reset after state settles
         setTimeout(() => { isLoggedOutRef.current = false; }, 500);
     };
@@ -608,6 +611,7 @@ export function StoreProvider({ children }) {
         localStorage.setItem("gym-sessions", JSON.stringify(updatedSessions));
         localStorage.removeItem("gym-active-session");
         setActiveSession(null);
+        setFinishedSession(completedSession);
         return duration_minutes;
     };
 
@@ -615,7 +619,8 @@ export function StoreProvider({ children }) {
     const value = {
         routines, logs, measurements, sessions, activeSession, user, isSyncing,
         sendLoginCode, verifyLoginCode, logout, updateUser,
-        startSession, endSession,
+        startSession, endSession, finishedSession, clearFinishedSession: () => setFinishedSession(null),
+        syncNow: processSyncQueue,
         addLog, addMeasurement, updateLog, deleteLog, updateMeasurement, deleteMeasurement,
         addExerciseToRoutine, removeExerciseFromRoutine, updateExercise, addRoutine, updateRoutine, removeRoutine, reorderRoutines, reorderExercises,
     };
