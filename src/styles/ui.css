@@ -225,3 +225,9 @@ input[type="date"].input { color-scheme: dark; }
 .pct-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
 .pct-grid > div { display: grid; gap: 0.125rem; padding: 0.625rem 0.5rem; text-align: center; background: var(--bg-inset); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 0.8125rem; }
 .pct-grid strong { font-size: 1.0625rem; }
+
+/* Ask-your-data chat */
+.chat-log { display: flex; flex-direction: column; gap: 0.625rem; }
+.chat-msg { max-width: 88%; margin: 0; padding: 0.625rem 0.875rem; border-radius: var(--radius-md); background: var(--bg-inset); border: 1px solid var(--line); font-size: 0.9375rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-msg--user { align-self: flex-end; background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 35%, transparent); }
+.chat-form { display: flex; gap: 0.5rem; }

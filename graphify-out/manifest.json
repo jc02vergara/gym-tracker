@@ -18,15 +18,15 @@
     "semantic_hash": ""
   },
   "src/App.jsx": {
-    "mtime": 1797657524.1597838,
-    "seen": 1797657959.5583968,
-    "ast_hash": "83dd7e29137606f401b32fc486514f88",
+    "mtime": 1797823311.7194388,
+    "seen": 1797823503.541916,
+    "ast_hash": "99101d9bd30c856bb2ea497854a9034f",
     "semantic_hash": ""
   },
   "src/components/AnalyticsView.jsx": {
-    "mtime": 1797657767.857048,
-    "seen": 1797657959.5583968,
-    "ast_hash": "1a3e569bc6929e6ac4e289bf4f32f518",
+    "mtime": 1797823380.217862,
+    "seen": 1797823503.541916,
+    "ast_hash": "03b83b39dee5d96d3e21413ce4d43667",
     "semantic_hash": ""
   },
   "src/components/LoginView.jsx": {
@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "src/context/StoreContext.jsx": {
-    "mtime": 1797822612.689911,
-    "seen": 1797822832.1112688,
-    "ast_hash": "f045400dbfe49169ec1792ce066245a8",
+    "mtime": 1797823271.6061175,
+    "seen": 1797823503.5459216,
+    "ast_hash": "44eef913680e32e7714e4461623b90c4",
     "semantic_hash": ""
   },
   "src/hooks/useStore.js": {
@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797657524.0320773,
-    "seen": 1797657959.7221084,
-    "ast_hash": "b959fc937ea10e90c7f8ee47f6d8e5da",
+    "mtime": 1797823499.0843077,
+    "seen": 1797823503.547919,
+    "ast_hash": "4547669b01ad69055a0501795040927b",
     "semantic_hash": ""
   },
   "index.html": {
@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "src/components/workout/ExerciseLogger.jsx": {
-    "mtime": 1797689791.1886914,
-    "seen": 1797690032.9940343,
-    "ast_hash": "6e2f0a2434ccc85dd37f0813d88451a5",
+    "mtime": 1797823343.03871,
+    "seen": 1797823503.5449293,
+    "ast_hash": "b4b9d4eec6ceed55a169391d3333032a",
     "semantic_hash": ""
   },
   "src/components/workout/RoutineExercises.jsx": {
@@ -285,6 +285,42 @@
     "mtime": 1797822705.757931,
     "seen": 1797822832.1102188,
     "ast_hash": "550ce77722608506ec595f04e8ba904f",
+    "semantic_hash": ""
+  },
+  "src/components/analytics/AskDataSheet.jsx": {
+    "mtime": 1797823376.2353494,
+    "seen": 1797823503.5429218,
+    "ast_hash": "1614aba27107c072252ce387baee7706",
+    "semantic_hash": ""
+  },
+  "src/components/workout/CoachCard.jsx": {
+    "mtime": 1797823340.4541357,
+    "seen": 1797823503.5449293,
+    "ast_hash": "bcbe80df41911d7fe56fd95de02903b5",
+    "semantic_hash": ""
+  },
+  "src/components/workout/SessionSummarySheet.jsx": {
+    "mtime": 1797823469.8729534,
+    "seen": 1797823503.5449293,
+    "ast_hash": "5bead07eed6f555dad5114f383ae65b0",
+    "semantic_hash": ""
+  },
+  "src/components/workout/sessionSummary.js": {
+    "mtime": 1797823469.8729534,
+    "seen": 1797823503.5459216,
+    "ast_hash": "d9c607f5e65376723283027ef67cda42",
+    "semantic_hash": ""
+  },
+  "src/utils/ai.js": {
+    "mtime": 1797823265.0564246,
+    "seen": 1797823503.5469222,
+    "ast_hash": "c1f8a2dd348388fff71206744ef74fd0",
+    "semantic_hash": ""
+  },
+  "supabase/functions/ai/index.ts": {
+    "mtime": 1797823246.923848,
+    "seen": 1797823503.5469222,
+    "ast_hash": "1bd423a0121e4f6409fc1da2e467db72",
     "semantic_hash": ""
   },
   "package-lock.json": {

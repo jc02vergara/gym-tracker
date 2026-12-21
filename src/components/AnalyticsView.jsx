@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../hooks/useStore';
-import { Calculator } from 'lucide-react';
+import { Calculator, Sparkles } from 'lucide-react';
 import { computeStats, formatK, intensityLevel } from './analytics/stats';
 import { MonthlyVolumeChart, WeeklyDistributionChart } from './analytics/VolumeCharts';
 import { YearCalendar } from './analytics/YearCalendar';
 import { OneRepMaxSheet } from './analytics/OneRepMaxSheet';
+import { AskDataSheet } from './analytics/AskDataSheet';
 
 export function AnalyticsView() {
     const { logs, routines, sessions } = useStore();
@@ -13,6 +14,10 @@ export function AnalyticsView() {
     const [show1RMModal, setShow1RMModal] = useState(false);
     const [rmWeight, setRmWeight] = useState('');
     const [rmReps, setRmReps] = useState('');
+
+    // Ask-your-data chat
+    const [showAskSheet, setShowAskSheet] = useState(false);
+    const [askMessages, setAskMessages] = useState([]);
 
     const stats = useMemo(() => computeStats(logs, routines), [logs, routines]);
 
@@ -52,6 +57,16 @@ export function AnalyticsView() {
                     <p className="page-sub">Tu historial en números</p>
                 </div>
             </div>
+
+            <section className="card stack" style={{ '--gap': '0.75rem' }} aria-labelledby="stats-ask">
+                <div>
+                    <h2 className="card-title" id="stats-ask">Pregunta a tus datos</h2>
+                    <p className="card-sub">"¿Cuánto ha subido mi sentadilla?", "¿Qué entreno menos?"… El asistente lo consulta por ti.</p>
+                </div>
+                <button className="btn btn--block" onClick={() => setShowAskSheet(true)}>
+                    <Sparkles size={18} aria-hidden="true" /> {askMessages.length > 0 ? 'Seguir conversación' : 'Preguntar'}
+                </button>
+            </section>
 
             <section className="stack" style={{ '--gap': '0.75rem' }} aria-labelledby="stats-consistency">
                 <div className="section-head"><h2 className="section-title" id="stats-consistency">Constancia</h2></div>
@@ -179,6 +194,10 @@ export function AnalyticsView() {
                     onRepsChange={setRmReps}
                     onClose={() => setShow1RMModal(false)}
                 />
+            )}
+
+            {showAskSheet && (
+                <AskDataSheet messages={askMessages} onMessagesChange={setAskMessages} onClose={() => setShowAskSheet(false)} />
             )}
         </div>
     );
