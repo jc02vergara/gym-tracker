@@ -42,10 +42,11 @@ Todas las tablas tienen Row Level Security (`supabase/migrations/20261117000001_
 
 ## Asistente de IA (Gemini)
 
-Tres funciones usan Gemini a través de la Edge Function `supabase/functions/ai` (la clave nunca llega al navegador):
+Cuatro funciones usan Gemini a través de la Edge Function `supabase/functions/ai` (la clave nunca llega al navegador):
 
 - **Resumen post-entreno**: al terminar una sesión se abre un resumen con duración, volumen, récords y un comentario del coach.
 - **Coach de progresión**: en cada ejercicio, *Pedir sugerencia* propone peso, reps y series para hoy; *Usar* rellena el formulario. La sugerencia se guarda en el dispositivo hasta el día siguiente o hasta un registro nuevo.
+- **Informe de progreso con IA**: en Perfil, *Crear informe* genera un PDF con resumen del periodo frente al anterior, análisis del coach (valoración, mejoras, puntos débiles, errores, evolución del peso y las medidas, recomendaciones priorizadas y objetivos a 4 semanas), progreso por ejercicio (1RM estimado, series completadas) y el registro completo. El análisis también se muestra en la página. Si la IA falla, el PDF sale sin esa sección.
 - **Pregunta a tus datos**: en Estadísticas, un chat que consulta tus registros y medidas con *function calling*, siempre con el JWT del usuario (aplica RLS).
 
 Puesta en marcha (con la [CLI de Supabase](https://supabase.com/docs/guides/cli)):

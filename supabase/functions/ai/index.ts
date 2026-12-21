@@ -16,9 +16,11 @@ const RETRYABLE_STATUS = new Set([429, 500, 503, 504]);
 const RETRY_DELAYS_MS = [800, 2000];
 const DAILY_LIMIT = Number(Deno.env.get("AI_DAILY_LIMIT") ?? 40);
 
-const ACTIONS = new Set(["summary", "coach", "chat"]);
+const ACTIONS = new Set(["summary", "coach", "chat", "report"]);
 const MAX_TOOL_ROUNDS = 5;
 const MAX_INPUT_CHARS = 30000;
+// El informe lleva el historial resumido de todos los ejercicios
+const MAX_REPORT_CHARS = 90000;
 const PAGE_SIZE = 1000;
 const MAX_LOG_ROWS = 10000;
 
@@ -57,7 +59,8 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => null);
     if (!body || !ACTIONS.has(body.action)) throw new HttpError(400, "Petición inválida.");
-    if (JSON.stringify(body).length > MAX_INPUT_CHARS) throw new HttpError(413, "La petición es demasiado grande.");
+    const maxChars = body.action === "report" ? MAX_REPORT_CHARS : MAX_INPUT_CHARS;
+    if (JSON.stringify(body).length > maxChars) throw new HttpError(413, "La petición es demasiado grande.");
 
     const { data: allowed, error: quotaError } = await supabase.rpc("consume_ai_quota", { p_limit: DAILY_LIMIT });
     if (quotaError) throw quotaError;
@@ -66,6 +69,7 @@ Deno.serve(async (req) => {
     const timeZone = validTimeZone(body.timeZone);
     if (body.action === "summary") return json(await sessionSummary(body.session));
     if (body.action === "coach") return json(await coachSuggestion(body.exercise, body.history, timeZone));
+    if (body.action === "report") return json(await progressReport(body.report, timeZone));
     return json(await chatWithData(supabase, body.messages, timeZone));
   } catch (err) {
     if (err instanceof HttpError) return json({ error: err.message }, err.status);
@@ -185,6 +189,71 @@ Reglas:
 Escribe la explicación en español de España, tuteando, sin markdown. Hoy es ${today(timeZone)}.`,
     `Ejercicio: ${JSON.stringify(exercise)}\nHistorial (más reciente primero): ${JSON.stringify(logs)}`,
     COACH_SCHEMA,
+  );
+}
+
+/* Informe de progreso (PDF de Perfil) */
+
+const REPORT_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    rating: { type: "STRING", enum: ["excelente", "bueno", "mejorable", "insuficiente"], description: "Valoración global del progreso respecto al objetivo" },
+    overview: { type: "STRING", description: "Resumen ejecutivo de 3-5 frases con las cifras clave" },
+    strengths: { type: "ARRAY", items: { type: "STRING" }, description: "2-5 puntos en los que ha mejorado, con datos" },
+    weaknesses: { type: "ARRAY", items: { type: "STRING" }, description: "2-5 puntos que debe mejorar, con datos" },
+    mistakes: { type: "ARRAY", items: { type: "STRING" }, description: "0-4 errores concretos detectados en los datos (estancamientos, series sin completar, huecos, desequilibrios)" },
+    bodyComposition: { type: "STRING", description: "Evolución del peso y las medidas, interpretada según el objetivo. Si no hay datos, dilo y sugiere registrarlos" },
+    exercises: {
+      type: "ARRAY",
+      description: "Los ejercicios más relevantes (máximo 8)",
+      items: {
+        type: "OBJECT",
+        properties: {
+          name: { type: "STRING" },
+          trend: { type: "STRING", enum: ["mejora", "estancado", "retroceso", "sin datos"] },
+          comment: { type: "STRING", description: "1 frase con la evolución y qué hacer" },
+        },
+        required: ["name", "trend", "comment"],
+      },
+    },
+    recommendations: {
+      type: "ARRAY",
+      description: "3-6 recomendaciones accionables, ordenadas por prioridad",
+      items: {
+        type: "OBJECT",
+        properties: {
+          priority: { type: "STRING", enum: ["alta", "media", "baja"] },
+          title: { type: "STRING", description: "Máximo 8 palabras" },
+          detail: { type: "STRING", description: "1-2 frases concretas (series, cargas, frecuencia)" },
+        },
+        required: ["priority", "title", "detail"],
+      },
+    },
+    nextGoals: { type: "ARRAY", items: { type: "STRING" }, description: "3-4 objetivos medibles para las próximas 4 semanas" },
+  },
+  required: ["rating", "overview", "strengths", "weaknesses", "mistakes", "bodyComposition", "exercises", "recommendations", "nextGoals"],
+};
+
+async function progressReport(report: unknown, timeZone: string) {
+  if (!report || typeof report !== "object") throw new HttpError(400, "Faltan los datos del informe.");
+  return await geminiJson(
+    `Eres un entrenador personal y analista de rendimiento. Redactas la parte de análisis de un informe de progreso en PDF.
+Hoy es ${today(timeZone)}. Escribe en español de España, tuteando, con tono profesional, honesto y motivador. Sin markdown ni emojis.
+Cómo leer los datos:
+- "profile.goal" es el objetivo del usuario: evalúa todo en función de él (hipertrofia, fuerza, pérdida de peso, estética, salud).
+- "totals" es el periodo del informe y "previousPeriod" el periodo anterior de la misma duración (null si el informe cubre todo el historial).
+- En "exercises", "est1RMChangePct" es el cambio del 1RM estimado entre el primer y el último registro del periodo; "completionRatePct" es el % de series planificadas que se completaron; "newRecordInPeriod" indica récord frente al historial anterior.
+- "notTrainedInPeriod" son ejercicios de sus rutinas que no ha hecho en el periodo.
+- "consistency" mide la frecuencia (días por semana, mayor hueco sin entrenar, días desde el último entreno).
+- "body" contiene el peso corporal y las medidas en cm; "profile.startWeightKg" es el peso con el que empezó.
+- Las notas del usuario pueden mencionar dolor o fatiga: tenlo en cuenta y, si hay dolor, recomienda consultar a un profesional.
+Reglas:
+- Usa solo los datos recibidos y cita cifras concretas. No inventes ejercicios ni valores.
+- Si hay pocos datos (periodo corto o pocos registros), dilo con claridad y céntrate en lo que sí se puede concluir.
+- Detecta desequilibrios entre grupos musculares a partir de "bodyPart"/"muscle" o del nombre del ejercicio.
+- Las recomendaciones deben ser accionables: cargas, series, repeticiones, frecuencia, descanso, registro de medidas.`,
+    `Datos del informe (JSON):\n${JSON.stringify(report)}`,
+    REPORT_SCHEMA,
   );
 }
 

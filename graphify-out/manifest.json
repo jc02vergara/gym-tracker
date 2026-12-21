@@ -36,9 +36,9 @@
     "semantic_hash": ""
   },
   "src/components/ProfileView.jsx": {
-    "mtime": 1797822705.9983585,
-    "seen": 1797822832.1084032,
-    "ast_hash": "a3fc62637f14fba83d1c8ed11d61f7f9",
+    "mtime": 1797852679.0854607,
+    "seen": 1797853014.915731,
+    "ast_hash": "9265b36dd5794507a57f4efaeb3cf67f",
     "semantic_hash": ""
   },
   "src/components/ProgressView.jsx": {
@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797823499.0843077,
-    "seen": 1797823503.547919,
-    "ast_hash": "4547669b01ad69055a0501795040927b",
+    "mtime": 1797853001.0988448,
+    "seen": 1797853014.9250023,
+    "ast_hash": "7348d299ea4525b44ad9d6e36dde3add",
     "semantic_hash": ""
   },
   "index.html": {
@@ -318,9 +318,27 @@
     "semantic_hash": ""
   },
   "supabase/functions/ai/index.ts": {
-    "mtime": 1797823246.923848,
-    "seen": 1797823503.5469222,
-    "ast_hash": "1bd423a0121e4f6409fc1da2e467db72",
+    "mtime": 1797852538.9899435,
+    "seen": 1797853014.9250023,
+    "ast_hash": "3bac029ecdede0fb1edc1a84ed0bb0bd",
+    "semantic_hash": ""
+  },
+  "src/components/profile/ReportAnalysis.jsx": {
+    "mtime": 1797852647.223755,
+    "seen": 1797853014.915731,
+    "ast_hash": "52a626309ab4c2f37883852e6a77fac1",
+    "semantic_hash": ""
+  },
+  "src/components/profile/pdfReport.js": {
+    "mtime": 1797852878.8102498,
+    "seen": 1797853014.915731,
+    "ast_hash": "7ad8447994aadf8aec0dd86dc7409cea",
+    "semantic_hash": ""
+  },
+  "src/components/profile/reportData.js": {
+    "mtime": 1797852510.5574021,
+    "seen": 1797853014.915731,
+    "ast_hash": "685c63b2623639e136cd148bfb3c9c8e",
     "semantic_hash": ""
   },
   "package-lock.json": {
