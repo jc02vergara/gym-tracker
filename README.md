@@ -57,4 +57,4 @@ supabase secrets set GEMINI_API_KEY=<tu clave de Google AI Studio>
 supabase functions deploy ai
 ```
 
-Secretos opcionales: `GEMINI_MODEL` (por defecto `gemini-flash-latest`) y `AI_DAILY_LIMIT` (consultas por usuario y día, por defecto 40).
+Secretos opcionales: `GEMINI_MODEL` (por defecto `gemini-flash-latest`), `GEMINI_FALLBACK_MODELS` (modelos de respaldo separados por comas si el principal está saturado; por defecto `gemini-flash-lite-latest,gemini-2.5-flash`) y `AI_DAILY_LIMIT` (consultas por usuario y día, por defecto 40).

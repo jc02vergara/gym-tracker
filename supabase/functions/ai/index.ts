@@ -5,8 +5,15 @@
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.91.0";
 
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
-// Alias que Google mantiene apuntando al Flash más reciente; fija una versión con el secreto GEMINI_MODEL
-const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-flash-latest";
+// Modelos en orden de preferencia: si uno está saturado se pasa al siguiente.
+// El principal es el alias que Google mantiene apuntando al Flash más reciente (secreto GEMINI_MODEL).
+const GEMINI_MODELS = [...new Set([
+  Deno.env.get("GEMINI_MODEL") ?? "gemini-flash-latest",
+  ...(Deno.env.get("GEMINI_FALLBACK_MODELS") ?? "gemini-flash-lite-latest,gemini-2.5-flash").split(","),
+].map((m) => m.trim()).filter(Boolean))];
+// Saturación o fallo temporal de Google: se reintenta con espera y luego con el siguiente modelo
+const RETRYABLE_STATUS = new Set([429, 500, 503, 504]);
+const RETRY_DELAYS_MS = [800, 2000];
 const DAILY_LIMIT = Number(Deno.env.get("AI_DAILY_LIMIT") ?? 40);
 
 const ACTIONS = new Set(["summary", "coach", "chat"]);
@@ -72,21 +79,37 @@ Deno.serve(async (req) => {
 type Part = { text?: string; thought?: boolean; functionCall?: { id?: string; name: string; args?: Record<string, unknown> }; [key: string]: unknown };
 type Content = { role: string; parts: Part[] };
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function gemini(payload: Record<string, unknown>): Promise<Content> {
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY! },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    console.error("Gemini error", res.status, await res.text());
-    if (res.status === 429) throw new HttpError(503, "El servicio de IA está saturado. Prueba en un momento.");
-    throw new HttpError(502, "El asistente no está disponible ahora mismo.");
+  const body = JSON.stringify(payload);
+  let lastStatus = 0;
+
+  for (const model of GEMINI_MODELS) {
+    for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY! },
+        body,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const content = data.candidates?.[0]?.content;
+        if (!content?.parts?.length) throw new HttpError(502, "El asistente no devolvió ninguna respuesta.");
+        return content;
+      }
+
+      lastStatus = res.status;
+      console.error("Gemini error", model, res.status, await res.text());
+      if (res.status === 401 || res.status === 403) throw new HttpError(500, "La clave de Gemini no es válida o no tiene permiso.");
+      // 404: el modelo no existe (o se retiró), se prueba el siguiente
+      if (!RETRYABLE_STATUS.has(res.status)) break;
+      if (attempt < RETRY_DELAYS_MS.length) await sleep(RETRY_DELAYS_MS[attempt]);
+    }
   }
-  const data = await res.json();
-  const content = data.candidates?.[0]?.content;
-  if (!content?.parts?.length) throw new HttpError(502, "El asistente no devolvió ninguna respuesta.");
-  return content;
+
+  if (RETRYABLE_STATUS.has(lastStatus)) throw new HttpError(503, "Gemini está saturado ahora mismo. Prueba de nuevo en un minuto.");
+  throw new HttpError(502, "El asistente no está disponible ahora mismo.");
 }
 
 // Texto visible de la respuesta, sin las partes de razonamiento
